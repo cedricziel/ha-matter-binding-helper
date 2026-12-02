@@ -210,7 +210,7 @@ async def ws_debug_devices(
     area_registry = ar.async_get(hass)
 
     matter_devices = []
-    for device in device_registry.devices.values():
+    for device in device_registry.devices:
         # Check if any identifier starts with "matter"
         matter_identifiers = [
             list(ident)
@@ -379,7 +379,7 @@ async def ws_debug_match(
     matches = []
     checked = []
 
-    for device in device_registry.devices.values():
+    for device in device_registry.devices:
         for identifier in device.identifiers:
             if len(identifier) >= 2 and identifier[0] == "matter":
                 id_value = str(identifier[1])
