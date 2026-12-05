@@ -147,7 +147,7 @@ def _get_acl_from_node_cache(client: MatterClient, node_id: int) -> list | None:
 
             return None
 
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - best-effort cache read; caller falls back
         _LOGGER.debug("_get_acl_from_node_cache: Error: %s", err)
         return None
 
@@ -213,12 +213,10 @@ async def get_acl(hass: HomeAssistant, node_id: int) -> list[ACLEntry]:
                 if acl_entry:
                     acl_entries.append(acl_entry)
 
-    except Exception as err:
-        _LOGGER.error(
-            "Error reading ACL for node %s: %s",
+    except Exception:
+        _LOGGER.exception(
+            "Error reading ACL for node %s",
             node_id,
-            err,
-            exc_info=True,
         )
 
     _LOGGER.debug(
@@ -305,7 +303,7 @@ def _parse_acl_entry(entry: Any) -> ACLEntry | None:
             fabric_index=int(fabric_index) if fabric_index is not None else 0,
         )
 
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - malformed device data; skip entry
         _LOGGER.debug("Error parsing ACL entry: %s", err)
         return None
 
@@ -680,7 +678,7 @@ async def write_acl(
         )
 
     except Exception as err:
-        _LOGGER.error("Error writing ACL to node %s: %s", node_id, err, exc_info=True)
+        _LOGGER.exception("Error writing ACL to node %s", node_id)
         error_type = parse_error_type(err)
         return ACLProvisioningResult(
             success=False,
@@ -887,7 +885,7 @@ async def add_acl_entry(
         )
 
     except Exception as err:
-        _LOGGER.error("Error adding ACL entry: %s", err, exc_info=True)
+        _LOGGER.exception("Error adding ACL entry")
         error_type = parse_error_type(err)
         return ACLProvisioningResult(
             success=False,
@@ -999,7 +997,7 @@ async def remove_acl_entry(
         return await write_acl(hass, node_id, acl_list)
 
     except Exception as err:
-        _LOGGER.error("Error removing ACL entry: %s", err, exc_info=True)
+        _LOGGER.exception("Error removing ACL entry")
         error_type = parse_error_type(err)
         return ACLProvisioningResult(
             success=False,
@@ -1102,7 +1100,7 @@ async def provision_group_acl(
         return await write_acl(hass, node_id, acl_list)
 
     except Exception as err:
-        _LOGGER.error("Error provisioning group ACL: %s", err, exc_info=True)
+        _LOGGER.exception("Error provisioning group ACL")
         error_type = parse_error_type(err)
         return ACLProvisioningResult(
             success=False,
@@ -1166,7 +1164,7 @@ async def remove_group_acl(
         return await write_acl(hass, node_id, acl_list)
 
     except Exception as err:
-        _LOGGER.error("Error removing group ACL: %s", err, exc_info=True)
+        _LOGGER.exception("Error removing group ACL")
         error_type = parse_error_type(err)
         return ACLProvisioningResult(
             success=False,
@@ -1176,7 +1174,6 @@ async def remove_group_acl(
 
 
 # Backwards compatibility aliases
-_get_acl_from_node_cache = _get_acl_from_node_cache
 _build_acl_entry_for_binding = build_acl_entry_for_binding
 _acl_entry_exists = acl_entry_exists
 _acl_entry_to_dict = acl_entry_to_dict

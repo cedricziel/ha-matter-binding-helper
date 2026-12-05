@@ -549,3 +549,26 @@ class TestPreviewAutomation:
             assert result.automation_config is not None
             assert "triggers" in result.automation_config
             assert "actions" in result.automation_config
+
+
+def test_concurrent_yaml_appends_do_not_lose_automations(tmp_path):
+    """Executor threads appending to automations.yaml must not drop entries."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import yaml
+
+    from custom_components.matter_binding_helper import automation_generator
+
+    path = str(tmp_path / "automations.yaml")
+    configs = [{"id": f"a{i}", "alias": f"Automation {i}"} for i in range(20)]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(
+            pool.map(
+                lambda c: automation_generator._append_automation_to_yaml(path, c),
+                configs,
+            )
+        )
+
+    with open(path, encoding="utf-8") as f:
+        written = yaml.safe_load(f)
+    assert sorted(a["id"] for a in written) == sorted(c["id"] for c in configs)

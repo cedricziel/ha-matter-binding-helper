@@ -1,9 +1,6 @@
-# Development dependencies
+# Development dependencies: everything needed to lint and run the test suite.
+# Note: tests/conftest.py (loaded for tests/unit too) imports the integration
+# test deps, so the test requirements are needed even for unit tests.
 
-# Testing
-pytest>=9.2.0
-pytest-asyncio>=1.5.0
-pytest-homeassistant-custom-component>=0.13.375
-
-# Linting and formatting
-ruff>=0.17.6,<0.18
+-r requirements-test.txt
+-r requirements-lint.txt

@@ -11,7 +11,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar, Self
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,10 +97,11 @@ class ProprietaryRegistry:
 
     _instance: ProprietaryRegistry | None = None
     _loaded: bool = False
-    _clusters: dict[int, ClusterMeta] = {}
-    _devices: list[DeviceMeta] = []
+    # Shared class-level state backing the singleton.
+    _clusters: ClassVar[dict[int, ClusterMeta]] = {}
+    _devices: ClassVar[list[DeviceMeta]] = []
 
-    def __new__(cls) -> ProprietaryRegistry:
+    def __new__(cls) -> Self:
         """Singleton pattern."""
         if cls._instance is None:
             cls._instance = super().__new__(cls)
@@ -236,14 +237,20 @@ class ProprietaryRegistry:
                 continue
 
             # Check required clusters
-            if device.required_clusters and cluster_ids:
-                if not all(c in cluster_ids for c in device.required_clusters):
-                    continue
+            if (
+                device.required_clusters
+                and cluster_ids
+                and not all(c in cluster_ids for c in device.required_clusters)
+            ):
+                continue
 
             # Check required device types
-            if device.required_device_types and device_types:
-                if not all(t in device_types for t in device.required_device_types):
-                    continue
+            if (
+                device.required_device_types
+                and device_types
+                and not all(t in device_types for t in device.required_device_types)
+            ):
+                continue
 
             return device
 

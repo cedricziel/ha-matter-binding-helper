@@ -22,7 +22,9 @@ jobs:
           python-version: "3.12"
 
       - name: Install ruff
-        run: pip install "ruff>=0.15.20,<0.16"
+        # requirements-lint.txt is the single source of truth for the ruff version
+        # (shared with requirements_dev.txt and bumped by Dependabot).
+        run: pip install -r requirements-lint.txt
 
       - name: Run ruff check
         run: ruff check custom_components/matter_binding_helper

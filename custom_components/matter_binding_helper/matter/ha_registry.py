@@ -53,7 +53,7 @@ def get_entities_for_device(
             device_id,
             [e["entity_id"] for e in entities],
         )
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - best-effort registry lookup
         _LOGGER.debug("Error getting entities for device %s: %s", device_id, err)
 
     return entities
@@ -121,7 +121,7 @@ def get_ha_device_info(hass: HomeAssistant, node_id: int) -> dict[str, Any]:
                         return ha_info
 
         _LOGGER.debug("No HA device found for Matter node %s", node_id)
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - best-effort registry lookup
         _LOGGER.debug("Error getting HA device info for node %s: %s", node_id, err)
 
     return ha_info

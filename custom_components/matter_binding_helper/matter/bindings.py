@@ -232,7 +232,7 @@ def _get_bindings_from_node_cache(
                         CLUSTER_BINDING,
                         binding_value,
                     )
-                except Exception as attr_err:
+                except Exception as attr_err:  # noqa: BLE001 - best-effort read of device data
                     _LOGGER.debug(
                         "_get_bindings_from_node_cache: get_attribute_value failed: %s",
                         attr_err,
@@ -450,7 +450,7 @@ async def verify_bindings(
         )
 
     except Exception as err:
-        _LOGGER.error("verify_bindings: Error reading bindings: %s", err, exc_info=True)
+        _LOGGER.exception("verify_bindings: Error reading bindings")
         error_type = parse_error_type(err)
         return BindingVerificationResult(
             success=False,
@@ -722,7 +722,7 @@ async def create_binding(
         )
 
     except Exception as err:
-        _LOGGER.error("Error creating binding: %s", err, exc_info=True)
+        _LOGGER.exception("Error creating binding")
         error_type = parse_error_type(err)
         return BindingVerificationResult(
             success=False,
@@ -1011,7 +1011,7 @@ async def delete_binding(
         )
 
     except Exception as err:
-        _LOGGER.error("Error deleting binding: %s", err, exc_info=True)
+        _LOGGER.exception("Error deleting binding")
         error_type = parse_error_type(err)
         return BindingVerificationResult(
             success=False,
