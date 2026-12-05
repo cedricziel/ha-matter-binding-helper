@@ -834,10 +834,16 @@ export class MatterBindingPanel extends LitElement {
         this._operationProgress = this._operationProgress
           ? { ...this._operationProgress, completed: true, error: result.message }
           : null;
+      } else if (result.warning) {
+        // Binding is on the device, but provisioning failed: show it.
+        this._updateStepStatus(1, "error", result.warning);
+        this._operationProgress = this._operationProgress
+          ? { ...this._operationProgress, completed: true }
+          : null;
       } else {
         // The provisioning step may not have emitted a terminal event; finalize it.
         const steps = this._operationProgress?.steps ?? [];
-        if (steps[1] && steps[1].status === "in_progress") {
+        if (steps[1] && (steps[1].status === "in_progress" || steps[1].status === "pending")) {
           this._updateStepStatus(1, "success");
         }
         this._operationProgress = this._operationProgress

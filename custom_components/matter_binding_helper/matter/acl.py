@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
@@ -696,6 +697,46 @@ async def write_acl(
         )
 
 
+async def _verify_acl_write(
+    hass: HomeAssistant,
+    node_id: int,
+    is_applied: Callable[[list[ACLEntry]], bool],
+    operation: str,
+) -> ACLProvisioningResult:
+    """Poll the ACL until ``is_applied`` holds (read-after-write check).
+
+    set_acl_entry can report success while the device silently keeps its old
+    ACL, so a write is only reported as successful once the read-back shows it.
+    """
+    max_attempts = max(1, ACL_VERIFY_TIMEOUT // ACL_VERIFY_INTERVAL)
+    entries: list[ACLEntry] = []
+    for attempt in range(max_attempts):
+        entries = await get_acl(hass, node_id)
+        if is_applied(entries):
+            return ACLProvisioningResult(
+                success=True,
+                message=f"{operation} verified on device ({len(entries)} entries)",
+                acl_entries_count=len(entries),
+            )
+        if attempt < max_attempts - 1:
+            await asyncio.sleep(ACL_VERIFY_INTERVAL)
+
+    _LOGGER.error(
+        "%s: VERIFICATION FAILED on node %s - change not found after %d seconds",
+        operation,
+        node_id,
+        ACL_VERIFY_TIMEOUT,
+    )
+    return ACLProvisioningResult(
+        success=False,
+        message=f"{operation}: ACL write appeared to succeed but the change was "
+        f"not found on device after {ACL_VERIFY_TIMEOUT}s. "
+        "The device may have rejected it.",
+        acl_entries_count=len(entries),
+        error_type=OperationErrorType.DEVICE_REJECTED,
+    )
+
+
 @serialized(ACL_PATH)
 async def add_acl_entry(
     hass: HomeAssistant,
@@ -1089,8 +1130,29 @@ async def remove_acl_entry(
             source_node_id,
         )
 
-        # Write the filtered ACL
-        return await write_acl(hass, node_id, acl_list)
+        # Write the filtered ACL, then confirm the entries are really gone
+        write_result = await write_acl(hass, node_id, acl_list)
+        if not write_result.success:
+            return write_result
+
+        return await _verify_acl_write(
+            hass,
+            node_id,
+            # Applied once no non-admin entry would still be narrowed.
+            lambda entries: all(
+                entry.privilege == ACL_PRIVILEGE_ADMINISTER
+                or narrow_acl_entry(
+                    entry,
+                    source_node_id,
+                    target_endpoint_id,
+                    cluster_id,
+                    wildcard_cluster_only=wildcard_cluster_only,
+                )
+                == [entry]
+                for entry in entries
+            ),
+            "remove_acl_entry",
+        )
 
     except Exception as err:
         _LOGGER.exception("Error removing ACL entry")
@@ -1194,7 +1256,18 @@ async def provision_group_acl(
             format_cluster(cluster_id),
         )
 
-        return await write_acl(hass, node_id, acl_list)
+        write_result = await write_acl(hass, node_id, acl_list)
+        if not write_result.success:
+            return write_result
+
+        return await _verify_acl_write(
+            hass,
+            node_id,
+            lambda entries: group_acl_entry_exists(
+                entries, group_id, cluster_id, target_endpoint_id
+            ),
+            "provision_group_acl",
+        )
 
     except Exception as err:
         _LOGGER.exception("Error provisioning group ACL")
