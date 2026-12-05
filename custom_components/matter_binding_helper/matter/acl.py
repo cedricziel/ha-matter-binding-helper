@@ -35,7 +35,7 @@ from .utils import (
     get_user_friendly_error,
     parse_error_type,
 )
-from .wire import unwrap_attr
+from .wire import accessing_fabric_index, is_other_fabric, unwrap_attr
 
 if TYPE_CHECKING:
     from matter_server.client import MatterClient
@@ -213,7 +213,12 @@ async def get_acl(hass: HomeAssistant, node_id: int) -> list[ACLEntry]:
             )
 
         if result and isinstance(result, list):
+            # Reads aren't fabric-filtered: drop other fabrics' entries so they
+            # are never rewritten into ours or mistaken for our admin entry.
+            fabric_index = await accessing_fabric_index(client, node_id)
             for entry in result:
+                if is_other_fabric(entry, fabric_index):
+                    continue
                 acl_entry = _parse_acl_entry(entry)
                 if acl_entry:
                     acl_entries.append(acl_entry)
