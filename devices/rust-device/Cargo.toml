@@ -31,25 +31,21 @@ avahi = ["rs-matter/zbus"]
 #   max-group-endpoints-per-fabric-*  endpoints per group -> AddGroup ResourceExhausted
 rs-matter = { git = "https://github.com/project-chip/rs-matter", features = [
     "async-io",
+    "groups",
     "max-group-keys-per-fabric-5",
     "max-groups-per-fabric-32",
     "max-group-endpoints-per-fabric-5",
 ] }
 
-# Async runtime
-embassy-futures = "0.1"
-embassy-sync = "0.7"
+# Async runtime (embassy-time provides the std time driver and timer queue rs-matter needs)
 embassy-time = { version = "0.5", features = ["std"] }
 embassy-time-queue-utils = { version = "0.3", features = ["generic-queue-64"] }
 
-# Networking
-async-io = "2"
+# Futures
 futures-lite = "2"
-socket2 = "0.6"
-nix = { version = "0.31", features = ["net"] }
 
 # Randomness (seeds the rs-matter crypto backend)
-rand = { version = "0.8", features = ["std", "std_rng"] }
+rand = { version = "0.10", features = ["std", "std_rng", "sys_rng", "thread_rng"] }
 
 # Utilities
 static_cell = "2"

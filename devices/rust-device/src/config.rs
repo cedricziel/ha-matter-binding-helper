@@ -2,6 +2,8 @@
 
 use clap::Parser;
 
+use rs_matter::pairing::{BasicCommData, Spake2pVerifierPassword, Spake2pVerifierPasswordRef};
+
 /// Configuration for a Matter virtual device.
 #[derive(Parser, Debug, Clone)]
 #[command(author, version, about = "Matter virtual device for testing")]
@@ -39,6 +41,16 @@ impl DeviceConfig {
     /// Parse configuration from command line arguments and environment
     pub fn parse_config() -> Self {
         Self::parse()
+    }
+
+    /// The commissioning data (passcode and discriminator) of the device.
+    pub fn comm_data(&self) -> BasicCommData {
+        BasicCommData {
+            password: Spake2pVerifierPassword::new_from_ref(Spake2pVerifierPasswordRef::new(
+                &self.passcode.to_le_bytes(),
+            )),
+            discriminator: self.discriminator,
+        }
     }
 
     /// Generate a manual pairing code from discriminator and passcode

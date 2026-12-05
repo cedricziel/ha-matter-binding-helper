@@ -5,23 +5,19 @@
 //! - Dimming (Level Control)
 //! - Binding to other devices
 
-use core::cell::Cell;
 use core::pin::pin;
 
-use std::net::{Ipv6Addr, SocketAddr, SocketAddrV6, UdpSocket};
 use std::path::PathBuf;
-
-use embassy_futures::select::select3;
 
 use async_signal::{Signal, Signals};
 use futures_lite::StreamExt;
 use log::info;
 
-use rand::RngCore;
+use rand::Rng;
 
 use rs_matter::crypto::{default_crypto, Crypto};
 use rs_matter::dm::clusters::app::level_control::{self, LevelControlHooks};
-use rs_matter::dm::clusters::app::on_off::{self, OnOffHooks, StartUpOnOffEnum};
+use rs_matter::dm::clusters::app::on_off::{self, OnOffHooks};
 use rs_matter::dm::clusters::decl::level_control::{
     AttributeId as LevelAttributeId, CommandId as LevelCommandId, OptionsBitmap,
     FULL_CLUSTER as LEVEL_CONTROL_FULL_CLUSTER,
@@ -29,27 +25,18 @@ use rs_matter::dm::clusters::decl::level_control::{
 use rs_matter::dm::clusters::decl::on_off as on_off_cluster;
 use rs_matter::dm::clusters::desc::{self, ClusterHandler as _};
 use rs_matter::dm::clusters::groups::{ClusterHandler as _, GroupsHandler};
-use rs_matter::dm::clusters::net_comm::SharedNetworks;
-use rs_matter::dm::devices::test::{DAC_PRIVKEY, TEST_DEV_ATT, TEST_DEV_COMM, TEST_DEV_DET};
+use rs_matter::dm::devices::test::{DAC_PRIVKEY, TEST_DEV_ATT, TEST_DEV_DET};
 use rs_matter::dm::devices::DEV_TYPE_DIMMABLE_LIGHT;
-use rs_matter::dm::endpoints::EthSysHandlerBuilder;
-use rs_matter::dm::events::Events;
+use rs_matter::dm::endpoints::ROOT_ENDPOINT_ID;
 use rs_matter::dm::networks::eth::EthNetwork;
-use rs_matter::dm::subscriptions::Subscriptions;
-use rs_matter::dm::IMBuffer;
-use rs_matter::dm::{
-    Async, Cluster, DataModel, DataModelHandler, Dataver, Endpoint, EpClMatcher, Node,
-};
+use rs_matter::dm::{Async, Cluster, DataModel, Dataver, EmptyHandler, Endpoint, Node};
 use rs_matter::error::Error;
-use rs_matter::pairing::qr::QrTextType;
-use rs_matter::pairing::DiscoveryCapabilities;
-use rs_matter::persist::{FileKvBlobStore, SharedKvBlobStore};
-use rs_matter::respond::DefaultResponder;
-use rs_matter::sc::pase::MAX_COMM_WINDOW_TIMEOUT_SECS;
-use rs_matter::tlv::Nullable;
+use rs_matter::persist::{FileKvBlobStore, VENDOR_KEYS_START};
+use rs_matter::stack::eth::PreexistingEthernet;
+use rs_matter::stack::net::std::StdNetStack;
+use rs_matter::stack::MatterStack;
+use rs_matter::utils::futures::{select, Coalesce};
 use rs_matter::utils::init::InitMaybeUninit;
-use rs_matter::utils::select::Coalesce;
-use rs_matter::utils::storage::pooled::PooledBuffers;
 use rs_matter::{clusters, devices, root_endpoint, with, Matter};
 
 use static_cell::StaticCell;
@@ -59,12 +46,18 @@ use matter_virtual_device::config::DeviceConfig;
 use matter_virtual_device::mdns;
 use matter_virtual_device::FilteredNetifs;
 
-// Statically allocate larger objects in BSS
-static MATTER: StaticCell<Matter> = StaticCell::new();
-static BUFFERS: StaticCell<PooledBuffers<10, IMBuffer>> = StaticCell::new();
-static SUBSCRIPTIONS: StaticCell<Subscriptions> = StaticCell::new();
-static EVENTS: StaticCell<Events> = StaticCell::new();
-static KV_BUF: StaticCell<[u8; 4096]> = StaticCell::new();
+/// The bump allocator size of the stack, in bytes.
+///
+/// If it is not enough, the stack panics while it starts. The futures of an
+/// unoptimized build are much bigger than those of an optimized one.
+const BUMP_SIZE: usize = 32 * 1024;
+
+/// KV store keys of the persisted cluster state of endpoint 1.
+const ON_OFF_KV_KEY: u16 = VENDOR_KEYS_START + 0x10;
+const LEVEL_CONTROL_KV_KEY: u16 = VENDOR_KEYS_START + 0x11;
+
+/// The stack is allocated statically to avoid program stack blowups.
+static MATTER_STACK: StaticCell<MatterStack<BUMP_SIZE, EthNetwork>> = StaticCell::new();
 
 fn main() -> Result<(), Error> {
     // rs-matter requires a larger stack
@@ -95,105 +88,36 @@ fn run() -> Result<(), Error> {
     info!("║ Persist Path:   {:<40} ║", config.persist_path);
     info!("╚═══════════════════════════════════════════════════════════╝");
 
-    info!(
-        "Matter memory: Matter={}B, IM Buffers={}B, Subscriptions={}B",
-        core::mem::size_of::<Matter>(),
-        core::mem::size_of::<PooledBuffers<10, IMBuffer>>(),
-        core::mem::size_of::<Subscriptions>()
-    );
-
-    // Initialize Matter instance with test device credentials
+    // Initialize the Matter stack with the test device credentials, and the
+    // commissioning data (passcode, discriminator) and port from the config.
     // TODO: Use config for custom vendor/product IDs
-    let matter = MATTER.uninit().init_with(Matter::init(
+    let stack = MATTER_STACK.uninit().init_with(MatterStack::init_with_port(
         &TEST_DEV_DET,
-        TEST_DEV_COMM,
+        config.comm_data().into(),
         &TEST_DEV_ATT,
         config.port,
     ));
 
-    // Create the event queue
-    let events = EVENTS.uninit().init_with(Events::init());
-
     // Persistence: a single-file key-value blob store at the configured path
     let path = PathBuf::from(&config.persist_path);
     info!("Persist path: {}", path.display());
-    let kv_buf = KV_BUF.uninit().init_zeroed().as_mut_slice();
-    let mut kv = FileKvBlobStore::new(path);
-    futures_lite::future::block_on(matter.load_persist(&mut kv, kv_buf))?;
-    futures_lite::future::block_on(events.load_persist(&mut kv, kv_buf))?;
-
-    // Create transport buffers and subscriptions
-    let buffers = BUFFERS.uninit().init_with(PooledBuffers::init(0));
-    let subscriptions = SUBSCRIPTIONS.uninit().init_with(Subscriptions::init());
+    let mut store = FileKvBlobStore::new(path);
 
     // Create the crypto backend (seeds the rs-matter RustCrypto implementation)
-    let crypto = default_crypto(rand::thread_rng(), DAC_PRIVKEY);
+    let crypto = default_crypto(rand::rng(), DAC_PRIVKEY);
     let mut rand = crypto.rand()?;
 
-    // Create cluster handlers for endpoint 1
-    let on_off_handler =
-        on_off::OnOffHandler::new(Dataver::new_rand(&mut rand), 1, OnOffDeviceLogic::new());
-
-    let level_control_handler = level_control::LevelControlHandler::new(
-        Dataver::new_rand(&mut rand),
-        1,
-        LevelControlDeviceLogic::new(),
-        level_control::AttributeDefaults {
-            on_level: Nullable::some(42),
-            options: OptionsBitmap::from_bits(OptionsBitmap::EXECUTE_IF_OFF.bits()).unwrap(),
-            ..Default::default()
-        },
-    );
-
-    let binding_handler = BindingHandler::new(Dataver::new_rand(&mut rand), 1);
-
-    // Wire up coupled cluster handlers
-    on_off_handler.init(Some(&level_control_handler));
-    level_control_handler.init(Some(&on_off_handler));
-
-    // Create the Data Model
-    let dm = DataModel::new(
-        matter,
-        &crypto,
-        buffers,
-        subscriptions,
-        events,
-        dm_handler(
-            rand,
-            &on_off_handler,
-            &level_control_handler,
-            &binding_handler,
-        ),
-        SharedKvBlobStore::new(kv, kv_buf),
-        SharedNetworks::new(EthNetwork::new_default()),
-    );
-
-    // Create responder for handling Matter exchanges
-    let responder = DefaultResponder::new(&dm);
-
-    let mut respond = pin!(responder.run::<4, 4>());
-    let mut dm_job = pin!(dm.run());
-
-    // Bind UDP socket for Matter transport on the configured port
-    let socket_addr: SocketAddr =
-        SocketAddr::V6(SocketAddrV6::new(Ipv6Addr::UNSPECIFIED, config.port, 0, 0));
-    let socket = async_io::Async::<UdpSocket>::bind(socket_addr)?;
-
-    // Run Matter transport and mDNS
-    let mut mdns = pin!(mdns::run_mdns(matter, &crypto));
-    let mut transport = pin!(matter.run(&crypto, &socket, &socket, &socket));
-
-    // Print commissioning info
+    // Print commissioning info. Re-hydrating the persisted state also prints the
+    // QR text and code and opens the commissioning window if the device is not
+    // commissioned yet.
     info!("");
     info!("┌─────────────────────────────────────────┐");
     info!("│           COMMISSIONING INFO            │");
     info!("├─────────────────────────────────────────┤");
 
-    matter.print_standard_qr_text(DiscoveryCapabilities::IP)?;
+    futures_lite::future::block_on(stack.startup(&crypto, &mut store))?;
 
-    if !matter.is_commissioned() {
-        matter.print_standard_qr_code(QrTextType::Unicode, DiscoveryCapabilities::IP)?;
-        matter.open_basic_comm_window(MAX_COMM_WINDOW_TIMEOUT_SECS, &crypto, &())?;
+    if !stack.matter().has_fabrics() {
         info!("│ Device is NOT commissioned              │");
         info!("│ Commissioning window is OPEN            │");
     } else {
@@ -201,6 +125,31 @@ fn run() -> Result<(), Error> {
     }
     info!("└─────────────────────────────────────────┘");
     info!("");
+
+    // Bind the KV access object (the KV scratch buffer lives in `Matter`)
+    let kv = stack.kv(store);
+
+    // Create cluster handlers for endpoint 1. The handlers own and persist
+    // the cluster attributes.
+    let on_off_handler = on_off::OnOffHandler::new(
+        Dataver::new_rand(&mut rand),
+        1,
+        ON_OFF_KV_KEY,
+        OnOffDeviceLogic::new(),
+    );
+
+    let level_control_handler = level_control::LevelControlHandler::new(
+        Dataver::new_rand(&mut rand),
+        1,
+        LEVEL_CONTROL_KV_KEY,
+        LevelControlDeviceLogic::new(),
+    );
+
+    let binding_handler = BindingHandler::new(Dataver::new_rand(&mut rand), 1);
+
+    // Wire up coupled cluster handlers
+    on_off_handler.init(Some(&level_control_handler));
+    level_control_handler.init(Some(&on_off_handler));
 
     // Handle SIGTERM for graceful shutdown
     let mut term_signal = Signals::new([Signal::Term])?;
@@ -210,14 +159,31 @@ fn run() -> Result<(), Error> {
         Ok(())
     });
 
-    // Run all async tasks
-    let all = select3(
-        &mut transport,
-        &mut mdns,
-        select3(&mut respond, &mut dm_job, &mut term).coalesce(),
-    );
+    // Run the stack (transport, mDNS, Interaction Model) on the configured port
+    let mut matter = pin!(stack.run_eth(
+        PreexistingEthernet::new(
+            // The UDP sockets of the node
+            StdNetStack::new(),
+            // A single network interface (see `FilteredNetifs`)
+            FilteredNetifs::new(),
+            // No Ethernet diagnostics to report
+            &(),
+            mdns::create_mdns(),
+        ),
+        &crypto,
+        data_model(
+            stack.matter(),
+            rand,
+            &on_off_handler,
+            &level_control_handler,
+            &binding_handler,
+        ),
+        kv,
+        // No user task to run
+        (),
+    ));
 
-    futures_lite::future::block_on(all.coalesce())
+    futures_lite::future::block_on(select(&mut matter, &mut term).coalesce())
 }
 
 /// Node metadata describing our Matter device endpoints and clusters.
@@ -239,38 +205,43 @@ const NODE: Node<'static> = Node {
 };
 
 /// Data Model handler composition for all endpoints and clusters.
-fn dm_handler<'a, LH: LevelControlHooks, OH: OnOffHooks>(
-    mut rand: impl RngCore + Copy,
+fn data_model<'a, LH: LevelControlHooks, OH: OnOffHooks>(
+    matter: &'a Matter<'a>,
+    mut rand: impl Rng + Copy,
     on_off: &'a on_off::OnOffHandler<'a, OH, LH>,
     level_control: &'a level_control::LevelControlHandler<'a, LH, OH>,
     binding: &'a BindingHandler,
-) -> impl DataModelHandler + 'a {
-    static FILTERED_NETIFS: FilteredNetifs = FilteredNetifs::new();
-
+) -> impl DataModel + 'a {
     (
         NODE,
-        EthSysHandlerBuilder::new()
-            .netif_diag(&FILTERED_NETIFS)
-            .build(rand)
+        EmptyHandler
             .chain(
-                EpClMatcher::new(Some(1), Some(desc::DescHandler::CLUSTER.id)),
+                |e, _| e == ROOT_ENDPOINT_ID,
+                Async(MatterStack::<0, EthNetwork>::root_handler(
+                    matter,
+                    &(),
+                    rand,
+                )),
+            )
+            .chain(
+                |e, c| e == 1 && c == desc::DescHandler::CLUSTER.id,
                 Async(desc::DescHandler::new(Dataver::new_rand(&mut rand)).adapt()),
             )
             .chain(
-                EpClMatcher::new(Some(1), Some(OnOffDeviceLogic::CLUSTER.id)),
-                on_off::HandlerAsyncAdaptor(on_off),
+                |e, c| e == 1 && c == OnOffDeviceLogic::CLUSTER.id,
+                Async(on_off::HandlerAdaptor(on_off)),
             )
             .chain(
-                EpClMatcher::new(Some(1), Some(LevelControlDeviceLogic::CLUSTER.id)),
-                level_control::HandlerAsyncAdaptor(level_control),
+                |e, c| e == 1 && c == LevelControlDeviceLogic::CLUSTER.id,
+                Async(level_control::HandlerAdaptor(level_control)),
             )
             .chain(
-                EpClMatcher::new(Some(1), Some(BindingHandler::CLUSTER.id)),
+                |e, c| e == 1 && c == BindingHandler::CLUSTER.id,
                 Async(binding.adapt()),
             )
             .chain(
-                EpClMatcher::new(Some(1), Some(GroupsHandler::CLUSTER.id)),
-                Async(GroupsHandler::new(Dataver::new_rand(&mut rand)).adapt()),
+                |e, c| e == 1 && c == GroupsHandler::CLUSTER.id,
+                Async(GroupsHandler::new(Dataver::new_rand(&mut rand), matter).adapt()),
             ),
     )
 }
@@ -301,23 +272,16 @@ mod tests {
 // Level Control Device Logic
 // ============================================================================
 
-pub struct LevelControlDeviceLogic {
-    current_level: Cell<Option<u8>>,
-    start_up_current_level: Cell<Option<u8>>,
-}
-
-impl Default for LevelControlDeviceLogic {
-    fn default() -> Self {
-        Self::new()
-    }
-}
+/// The LevelControl business logic.
+///
+/// The cluster handler owns and persists every attribute, including
+/// `CurrentLevel`; the device logic only drives the (virtual) hardware.
+#[derive(Default)]
+pub struct LevelControlDeviceLogic;
 
 impl LevelControlDeviceLogic {
     pub const fn new() -> Self {
-        Self {
-            current_level: Cell::new(Some(100)),
-            start_up_current_level: Cell::new(None),
-        }
+        Self
     }
 }
 
@@ -325,6 +289,9 @@ impl LevelControlHooks for LevelControlDeviceLogic {
     const MIN_LEVEL: u8 = 1;
     const MAX_LEVEL: u8 = 254;
     const FASTEST_RATE: u8 = 50;
+    const ON_LEVEL: Option<u8> = Some(42);
+    const OPTIONS: OptionsBitmap = OptionsBitmap::EXECUTE_IF_OFF;
+    const CURRENT_LEVEL: Option<u8> = Some(100);
     const CLUSTER: Cluster<'static> = LEVEL_CONTROL_FULL_CLUSTER
         .with_features(
             level_control::Feature::LIGHTING.bits() | level_control::Feature::ON_OFF.bits(),
@@ -361,42 +328,22 @@ impl LevelControlHooks for LevelControlDeviceLogic {
         );
         Ok(Some(level))
     }
-
-    fn current_level(&self) -> Option<u8> {
-        self.current_level.get()
-    }
-
-    fn set_current_level(&self, level: Option<u8>) {
-        info!("Level changed to {:?}", level);
-        self.current_level.set(level);
-    }
-
-    fn start_up_current_level(&self) -> Result<Option<u8>, Error> {
-        Ok(self.start_up_current_level.get())
-    }
-
-    fn set_start_up_current_level(&self, value: Option<u8>) -> Result<(), Error> {
-        self.start_up_current_level.set(value);
-        Ok(())
-    }
 }
 
 // ============================================================================
 // On/Off Device Logic
 // ============================================================================
 
+/// The OnOff business logic.
+///
+/// The cluster handler owns and persists the `OnOff` attribute; the device
+/// logic only drives the (virtual) hardware.
 #[derive(Default)]
-pub struct OnOffDeviceLogic {
-    on_off: Cell<bool>,
-    start_up_on_off: Cell<Option<StartUpOnOffEnum>>,
-}
+pub struct OnOffDeviceLogic;
 
 impl OnOffDeviceLogic {
-    pub fn new() -> Self {
-        Self {
-            on_off: Cell::new(false),
-            start_up_on_off: Cell::new(None),
-        }
+    pub const fn new() -> Self {
+        Self
     }
 }
 
@@ -421,25 +368,8 @@ impl OnOffHooks for OnOffDeviceLogic {
                 | on_off_cluster::CommandId::OnWithTimedOff
         ));
 
-    fn on_off(&self) -> bool {
-        self.on_off.get()
-    }
-
     fn set_on_off(&self, on: bool) {
-        self.on_off.set(on);
         info!("Light is now {}", if on { "ON" } else { "OFF" });
-    }
-
-    fn start_up_on_off(&self) -> Nullable<StartUpOnOffEnum> {
-        match self.start_up_on_off.get() {
-            Some(value) => Nullable::some(value),
-            None => Nullable::none(),
-        }
-    }
-
-    fn set_start_up_on_off(&self, value: Nullable<StartUpOnOffEnum>) -> Result<(), Error> {
-        self.start_up_on_off.set(value.into_option());
-        Ok(())
     }
 
     async fn handle_off_with_effect(&self, _effect: on_off::EffectVariantEnum) {
