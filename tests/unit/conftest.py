@@ -78,6 +78,45 @@ class MockConfigEntry:
         return MagicMock()
 
 
+class MockFlowBase:
+    """Minimal stand-in for HA's FlowHandler result helpers."""
+
+    def async_show_form(self, **kwargs):
+        return {"type": "form", **kwargs}
+
+    def async_create_entry(self, **kwargs):
+        return {"type": "create_entry", **kwargs}
+
+    def async_abort(self, **kwargs):
+        return {"type": "abort", **kwargs}
+
+
+class MockConfigFlow(MockFlowBase):
+    """Mock ConfigFlow accepting the ``domain=`` class keyword."""
+
+    def __init_subclass__(cls, domain=None, **kwargs):
+        super().__init_subclass__(**kwargs)
+        cls.domain = domain
+
+
+class MockOptionsFlow(MockFlowBase):
+    """Mock OptionsFlow; HA's flow manager sets ``config_entry``."""
+
+    config_entry = None
+
+
+class MockOptionsFlowWithConfigEntry(MockOptionsFlow):
+    """Mock of the legacy OptionsFlowWithConfigEntry base class."""
+
+    def __init__(self, config_entry):
+        self.config_entry = config_entry
+        self._options = dict(config_entry.options)
+
+    @property
+    def options(self):
+        return self._options
+
+
 class MockPlatform:
     """Mock Platform enum."""
 
@@ -93,6 +132,9 @@ homeassistant_core.ServiceResponse = dict
 homeassistant_core.SupportsResponse = MagicMock()
 homeassistant_core.SupportsResponse.OPTIONAL = "optional"
 homeassistant_config_entries.ConfigEntry = MockConfigEntry
+homeassistant_config_entries.ConfigFlow = MockConfigFlow
+homeassistant_config_entries.OptionsFlow = MockOptionsFlow
+homeassistant_config_entries.OptionsFlowWithConfigEntry = MockOptionsFlowWithConfigEntry
 homeassistant_const.Platform = MockPlatform
 homeassistant_components_matter.DOMAIN = "matter"
 homeassistant_components_http.StaticPathConfig = MagicMock
@@ -199,3 +241,13 @@ voluptuous.Required = lambda x: x
 voluptuous.Optional = lambda x, default=None: x
 voluptuous.Coerce = lambda x: x
 sys.modules["voluptuous"] = voluptuous
+
+# aiohttp ships with Home Assistant but isn't a test dependency; telemetry.py
+# imports it, so provide a minimal stand-in when it isn't installed.
+try:
+    import aiohttp  # noqa: F401
+except ImportError:
+    aiohttp_mock = _create_mock_module("aiohttp")
+    aiohttp_mock.ClientError = type("ClientError", (Exception,), {})
+    aiohttp_mock.ClientTimeout = MagicMock
+    sys.modules["aiohttp"] = aiohttp_mock
