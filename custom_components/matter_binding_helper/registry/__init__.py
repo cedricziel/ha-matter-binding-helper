@@ -11,7 +11,10 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, ClassVar, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Self
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -109,15 +112,26 @@ class ProprietaryRegistry:
 
     @classmethod
     def get(cls) -> ProprietaryRegistry:
-        """Get the registry instance, loading if necessary."""
+        """Get the registry instance, loading if necessary.
+
+        Loading reads a file, so this blocks; use async_get from the event loop.
+        """
         instance = cls()
         if not cls._loaded:
             instance.load()
         return instance
 
+    @classmethod
+    async def async_get(cls, hass: HomeAssistant) -> ProprietaryRegistry:
+        """Get the registry instance, loading it in the executor if necessary."""
+        instance = cls()
+        if not cls._loaded:
+            await hass.async_add_executor_job(instance.load)
+        return instance
+
     def load(self) -> None:
-        """Load registry from bundled JSON file."""
-        if self._loaded:
+        """Load registry from bundled JSON file (blocking I/O)."""
+        if type(self)._loaded:
             return
 
         registry_path = Path(__file__).parent / "device-registry.json"
@@ -129,7 +143,7 @@ class ProprietaryRegistry:
             self._load_clusters(data.get("clusters", []))
             self._load_devices(data.get("devices", []))
 
-            self._loaded = True
+            type(self)._loaded = True
             _LOGGER.debug(
                 "Loaded proprietary registry: %d clusters, %d devices",
                 len(self._clusters),
