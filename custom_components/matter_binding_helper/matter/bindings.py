@@ -18,6 +18,7 @@ from .demo import (
     remove_demo_binding,
 )
 from .groups import provision_group_for_binding, teardown_group_for_binding
+from .locks import serialized
 from .models import BindingEntry, BindingVerificationResult, OperationErrorType
 from .utils import (
     binding_matches,
@@ -35,6 +36,12 @@ if TYPE_CHECKING:
     from matter_server.client import MatterClient
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _binding_path(args: Any) -> str:
+    """Binding attribute path of a create/delete call's source endpoint."""
+    return f"{args['source_endpoint_id']}/{CLUSTER_BINDING}/0"
+
 
 # Endpoints whose last binding read failed. The coordinator polls every ~30s,
 # so a device that advertises the Binding cluster but can't serve the attribute
@@ -464,6 +471,7 @@ async def verify_bindings(
         )
 
 
+@serialized(_binding_path, node_arg="source_node_id")
 async def create_binding(
     hass: HomeAssistant,
     source_node_id: int,
@@ -831,6 +839,7 @@ def _still_bound_targets(
     ]
 
 
+@serialized(_binding_path, node_arg="source_node_id")
 async def delete_binding(
     hass: HomeAssistant,
     source_node_id: int,
