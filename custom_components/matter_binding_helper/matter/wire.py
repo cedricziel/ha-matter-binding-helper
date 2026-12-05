@@ -75,6 +75,70 @@ async def current_fabric_index(client: Any, node_id: int) -> int:
     return 1
 
 
+def cached_fabric_index(client: Any, node_id: int) -> int | None:
+    """The node's CurrentFabricIndex from the matter-server node cache, if any."""
+    try:
+        nodes = list(client.get_nodes())
+    except Exception:  # noqa: BLE001 - cache is best effort
+        return None
+    for node in nodes:
+        if getattr(node, "node_id", None) != node_id:
+            continue
+        node_data = getattr(node, "node_data", None)
+        for attrs in (
+            getattr(node, "attributes", None),
+            getattr(node_data, "attributes", None),
+        ):
+            if isinstance(attrs, dict) and CURRENT_FABRIC_INDEX_PATH in attrs:
+                try:
+                    index = int(attrs[CURRENT_FABRIC_INDEX_PATH])
+                except (TypeError, ValueError):
+                    return None
+                return index if index >= 1 else None
+    return None
+
+
+async def accessing_fabric_index(client: Any, node_id: int) -> int | None:
+    """The accessing fabric index (node cache first, then a device read).
+
+    Unlike :func:`current_fabric_index` this never guesses: ``None`` means
+    unknown, so callers can skip fabric filtering rather than filter on 1.
+    """
+    index = cached_fabric_index(client, node_id)
+    if index is not None:
+        return index
+    try:
+        value = unwrap_attr(
+            await client.read_attribute(
+                node_id=node_id, attribute_path=CURRENT_FABRIC_INDEX_PATH
+            ),
+            CURRENT_FABRIC_INDEX_PATH,
+        )
+        index = int(value)
+    except Exception:  # noqa: BLE001 - unknown fabric -> don't filter
+        return None
+    return index if index >= 1 else None
+
+
+def is_other_fabric(entry: Any, fabric_index: int | None) -> bool:
+    """True if a fabric-scoped struct belongs to a fabric other than ours.
+
+    matter-server reads are not fabric-filtered, so fabric-scoped lists (ACL,
+    Binding, ...) include other fabrics' entries. Entries without a usable
+    fabric index, or an unknown accessing fabric, are never treated as foreign.
+    """
+    if fabric_index is None:
+        return False
+    value = struct_field(entry, FABRIC_INDEX_NAME, FABRIC_INDEX_TAG)
+    if value is None and isinstance(entry, dict):
+        value = entry.get("FabricIndex")
+    try:
+        index = int(value) if value is not None else 0
+    except (TypeError, ValueError):
+        return False
+    return index != 0 and index != fabric_index
+
+
 def encode_struct(
     fields: dict[str, Any],
     tag_map: dict[str, int],

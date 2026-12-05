@@ -27,7 +27,12 @@ from .utils import (
     get_user_friendly_error,
     parse_error_type,
 )
-from .wire import write_fabric_scoped_list
+from .wire import (
+    accessing_fabric_index,
+    cached_fabric_index,
+    is_other_fabric,
+    write_fabric_scoped_list,
+)
 
 # Binding TargetStruct field name -> TLV tag.
 BINDING_TAGS = {"node": 1, "group": 2, "endpoint": 3, "cluster": 4}
@@ -91,8 +96,13 @@ async def read_bindings_strict(
     if not client:
         raise BindingReadError("Matter client not available")
 
+    # Reads aren't fabric-filtered: keep only the accessing fabric's entries.
+    fabric_index = await accessing_fabric_index(client, node_id)
+
     # First, try to get bindings from node's cached endpoint data
-    bindings_from_cache = _get_bindings_from_node_cache(client, node_id, endpoint_id)
+    bindings_from_cache = _get_bindings_from_node_cache(
+        client, node_id, endpoint_id, fabric_index
+    )
     if bindings_from_cache is not None:
         _LOGGER.debug(
             "read_bindings: Found %d bindings from node cache for node %s ep %s",
@@ -128,7 +138,7 @@ async def read_bindings_strict(
         raise BindingReadError(
             f"Unexpected Binding attribute value: {type(result).__name__}"
         )
-    return _parse_binding_value(node_id, endpoint_id, result)
+    return _parse_binding_value(node_id, endpoint_id, result, fabric_index)
 
 
 async def get_bindings(
@@ -152,7 +162,10 @@ async def get_bindings(
 
 
 def _get_bindings_from_node_cache(
-    client: MatterClient, node_id: int, endpoint_id: int
+    client: MatterClient,
+    node_id: int,
+    endpoint_id: int,
+    fabric_index: int | None = None,
 ) -> list[BindingEntry] | None:
     """Try to get bindings from the node's cached endpoint data.
 
@@ -161,8 +174,12 @@ def _get_bindings_from_node_cache(
 
     Returns None if bindings are not found in the cache.
     Returns empty list if the binding attribute exists but is empty.
+    Entries of fabrics other than ``fabric_index`` (default: the cached
+    CurrentFabricIndex) are dropped.
     """
     try:
+        if fabric_index is None:
+            fabric_index = cached_fabric_index(client, node_id)
         for node in client.get_nodes():
             if node.node_id != node_id:
                 continue
@@ -282,7 +299,9 @@ def _get_bindings_from_node_cache(
                 return None
 
             # Parse the binding value into BindingEntry objects
-            return _parse_binding_value(node_id, endpoint_id, binding_value)
+            return _parse_binding_value(
+                node_id, endpoint_id, binding_value, fabric_index
+            )
 
         _LOGGER.debug("_get_bindings_from_node_cache: Node %s not found", node_id)
         return None
@@ -293,9 +312,16 @@ def _get_bindings_from_node_cache(
 
 
 def _parse_binding_value(
-    node_id: int, endpoint_id: int, binding_value: Any
+    node_id: int,
+    endpoint_id: int,
+    binding_value: Any,
+    fabric_index: int | None = None,
 ) -> list[BindingEntry]:
-    """Parse a binding attribute value into BindingEntry objects."""
+    """Parse a binding attribute value into BindingEntry objects.
+
+    With ``fabric_index``, entries carrying another fabric's index are skipped
+    (matter-server reads aren't fabric-filtered).
+    """
     bindings = []
 
     if not binding_value:
@@ -314,6 +340,8 @@ def _parse_binding_value(
     )
 
     for binding in binding_value:
+        if is_other_fabric(binding, fabric_index):
+            continue
         _LOGGER.debug(
             "_parse_binding_value: Processing entry: %s (type=%s)",
             binding,
