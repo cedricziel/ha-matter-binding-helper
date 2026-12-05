@@ -63,10 +63,10 @@ clean: ## Clean all generated files and containers
 
 # Python development
 lint: venv ## Run Python linters
-	$(RUFF) check custom_components/matter_binding_helper
+	$(RUFF) check custom_components/matter_binding_helper tests scripts
 
 format: venv ## Format Python code
-	$(RUFF) format custom_components/matter_binding_helper
+	$(RUFF) format custom_components/matter_binding_helper tests scripts
 
 test: venv ## Run Python tests
 	$(PYTHON) -m pytest tests/ -v --ignore=tests/e2e

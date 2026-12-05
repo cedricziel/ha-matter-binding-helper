@@ -14,6 +14,10 @@ import sys
 from urllib.parse import urlparse
 
 
+class CommissionError(Exception):
+    """Commissioning or the WebSocket exchange with the server failed."""
+
+
 def websocket_handshake(sock, host, path):
     """Perform WebSocket handshake."""
     key = "dGhlIHNhbXBsZSBub25jZQ=="  # Fixed key for simplicity
@@ -34,7 +38,7 @@ def websocket_handshake(sock, host, path):
         response += sock.recv(1024)
 
     if b"101" not in response:
-        raise Exception(f"WebSocket handshake failed: {response.decode()}")
+        raise CommissionError(f"WebSocket handshake failed: {response.decode()}")
 
 
 def send_ws_frame(sock, data):
@@ -50,10 +54,10 @@ def send_ws_frame(sock, data):
         frame.append(0x80 | length)  # Mask bit + length
     elif length < 65536:
         frame.append(0x80 | 126)
-        frame.extend(length.to_bytes(2, 'big'))
+        frame.extend(length.to_bytes(2, "big"))
     else:
         frame.append(0x80 | 127)
-        frame.extend(length.to_bytes(8, 'big'))
+        frame.extend(length.to_bytes(8, "big"))
 
     # Masking key (all zeros for simplicity - server doesn't care)
     mask = bytes([0, 0, 0, 0])
@@ -89,9 +93,9 @@ def recv_ws_frame(sock):
         length = header[1] & 0x7F
 
         if length == 126:
-            length = int.from_bytes(sock.recv(2), 'big')
+            length = int.from_bytes(sock.recv(2), "big")
         elif length == 127:
-            length = int.from_bytes(sock.recv(8), 'big')
+            length = int.from_bytes(sock.recv(8), "big")
 
         mask = None
         if masked:
@@ -145,10 +149,12 @@ def commission_device(server_url, ip_addr, pin_code, pairing_code=None):
         # Wait for server_info (sent as first message)
         msg = recv_ws_frame(sock)
         if msg is None:
-            raise Exception("Connection closed before server_info")
+            raise CommissionError("Connection closed before server_info")
         try:
             data = json.loads(msg)
-            schema = data.get("schema_version") or data.get("data", {}).get("schema_version")
+            schema = data.get("schema_version") or data.get("data", {}).get(
+                "schema_version"
+            )
             print(f"Server schema version: {schema}")
         except json.JSONDecodeError:
             pass  # Non-critical
@@ -160,30 +166,24 @@ def commission_device(server_url, ip_addr, pin_code, pairing_code=None):
             cmd = {
                 "message_id": "1",
                 "command": "commission_with_code",
-                "args": {
-                    "code": pairing_code,
-                    "network_only": True
-                }
+                "args": {"code": pairing_code, "network_only": True},
             }
         elif ip_addr:
             print(f"Commissioning device at {ip_addr} with PIN {pin_code}...")
             cmd = {
                 "message_id": "1",
                 "command": "commission_on_network",
-                "args": {
-                    "setup_pin_code": pin_code,
-                    "ip_addr": ip_addr
-                }
+                "args": {"setup_pin_code": pin_code, "ip_addr": ip_addr},
             }
         else:
-            raise Exception("Either --ip or --code must be provided")
+            raise CommissionError("Either --ip or --code must be provided")
         send_ws_frame(sock, json.dumps(cmd))
 
         # Wait for response
         while True:
             msg = recv_ws_frame(sock)
             if msg is None:
-                raise Exception("Connection closed while waiting for response")
+                raise CommissionError("Connection closed while waiting for response")
             try:
                 data = json.loads(msg)
                 # Skip events
@@ -192,11 +192,13 @@ def commission_device(server_url, ip_addr, pin_code, pairing_code=None):
                 # Check for our response
                 if data.get("message_id") == "1":
                     if "error_code" in data:
-                        print(f"\n✗ Commissioning failed: {data.get('details', 'Unknown error')}")
+                        print(
+                            f"\n✗ Commissioning failed: {data.get('details', 'Unknown error')}"
+                        )
                         return None
                     result = data.get("result", {})
                     node_id = result.get("node_id")
-                    print(f"\n✓ Success! Device commissioned.")
+                    print("\n✓ Success! Device commissioned.")
                     print(f"  Node ID: {node_id}")
                     return node_id
             except json.JSONDecodeError:
@@ -208,10 +210,17 @@ def commission_device(server_url, ip_addr, pin_code, pairing_code=None):
 
 def main():
     parser = argparse.ArgumentParser(description="Commission a Matter device")
-    parser.add_argument("code", nargs="?", help="PIN code (e.g., 20202021) - required with --ip")
+    parser.add_argument(
+        "code", nargs="?", help="PIN code (e.g., 20202021) - required with --ip"
+    )
     parser.add_argument("--ip", help="Device IP address (uses commission_on_network)")
-    parser.add_argument("--pairing-code", help="QR or manual pairing code (uses commission_with_code for mDNS discovery)")
-    parser.add_argument("--server", default="ws://localhost:5580/ws", help="Matter server URL")
+    parser.add_argument(
+        "--pairing-code",
+        help="QR or manual pairing code (uses commission_with_code for mDNS discovery)",
+    )
+    parser.add_argument(
+        "--server", default="ws://localhost:5580/ws", help="Matter server URL"
+    )
 
     args = parser.parse_args()
 
@@ -228,13 +237,13 @@ def main():
             sys.exit(0)
         else:
             sys.exit(1)
-    except socket.timeout:
+    except TimeoutError:
         print("\n✗ Connection timed out")
         sys.exit(1)
     except KeyboardInterrupt:
         print("\nInterrupted.")
         sys.exit(130)
-    except Exception as e:
+    except (CommissionError, OSError, ValueError) as e:
         print(f"\n✗ Error: {e}")
         sys.exit(1)
 

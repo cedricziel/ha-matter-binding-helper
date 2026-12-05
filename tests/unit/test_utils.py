@@ -7,11 +7,11 @@ from custom_components.matter_binding_helper.matter.models import (
     OperationErrorType,
 )
 from custom_components.matter_binding_helper.matter.utils import (
-    parse_error_type,
-    get_user_friendly_error,
-    check_node_available,
     binding_matches,
+    check_node_available,
     get_cluster_privilege,
+    get_user_friendly_error,
+    parse_error_type,
 )
 
 
@@ -198,7 +198,7 @@ class TestCheckNodeAvailable:
         mock_client = MagicMock()
         mock_client.get_nodes.return_value = [mock_node1, mock_node2]
 
-        is_available, msg = check_node_available(mock_client, 2)
+        is_available, _msg = check_node_available(mock_client, 2)
         assert is_available is True
 
     def test_exception_returns_available(self):

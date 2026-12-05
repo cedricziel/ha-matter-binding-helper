@@ -69,7 +69,9 @@ def _group_key_map(dump: dict[str, Any]) -> str:
     return ""
 
 
-async def _wait_group_auth_acl(ws_client, node: int, group_id: int) -> list[dict[str, Any]]:
+async def _wait_group_auth_acl(
+    ws_client, node: int, group_id: int
+) -> list[dict[str, Any]]:
     """Poll a node's ACL until a group-auth entry for the group appears."""
     entries: list[dict[str, Any]] = []
     for _ in range(12):

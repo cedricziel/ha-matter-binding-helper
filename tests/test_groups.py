@@ -21,6 +21,7 @@ import pytest
 from .conftest import (
     CLUSTER_ON_OFF,
     ON_OFF_SWITCH_NODE_ID,
+    HAWebSocketError,
 )
 
 
@@ -47,7 +48,7 @@ async def test_create_and_list_group(ws_client):
 async def test_create_duplicate_group_errors(ws_client):
     """Creating the same group twice surfaces a structured error."""
     await ws_client.call("matter_binding_helper/create_group", group_id=201, name="Dup")
-    with pytest.raises(Exception):
+    with pytest.raises(HAWebSocketError):
         await ws_client.call(
             "matter_binding_helper/create_group", group_id=201, name="Dup"
         )

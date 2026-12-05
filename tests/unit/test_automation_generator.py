@@ -3,20 +3,21 @@
 Unit tests for automation config generation and entity resolution.
 """
 
-import pytest
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 # Import from the module under test (conftest.py handles HA mocking)
 from custom_components.matter_binding_helper.automation_generator import (
+    DEVICE_TYPE_DOMAIN_MAP,
+    TEMPLATE_CONFIGS,
     AutomationErrorType,
     AutomationResult,
     EntityInfo,
-    TEMPLATE_CONFIGS,
-    DEVICE_TYPE_DOMAIN_MAP,
-    resolve_entities_for_device,
-    get_preferred_domains_for_template,
     generate_automation_config,
+    get_preferred_domains_for_template,
     preview_automation,
+    resolve_entities_for_device,
 )
 
 
