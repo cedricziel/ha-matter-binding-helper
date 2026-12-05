@@ -1,9 +1,14 @@
 import resolve from "@rollup/plugin-node-resolve";
-import typescript from "@rollup/plugin-typescript";
+import esbuild from "rollup-plugin-esbuild";
 import terser from "@rollup/plugin-terser";
 
 const production = !process.env.ROLLUP_WATCH;
 
+// TypeScript 7 (native compiler) no longer exposes the JS compiler API that
+// @rollup/plugin-typescript relies on, so transpilation is done by esbuild.
+// esbuild reads experimentalDecorators / useDefineForClassFields from
+// tsconfig.json, which Lit's legacy decorators depend on.
+// Type checking is done separately by `npm run typecheck` (tsc).
 export default {
   input: "src/matter-binding-panel.ts",
   output: {
@@ -15,9 +20,10 @@ export default {
     resolve({
       browser: true,
     }),
-    typescript({
+    esbuild({
       tsconfig: "./tsconfig.json",
-      outDir: "../custom_components/matter_binding_helper/frontend",
+      target: "es2021",
+      sourceMap: !production,
     }),
     production && terser(),
   ],

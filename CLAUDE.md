@@ -21,7 +21,8 @@ make restart           # Restart HA to pick up Python changes
 
 ```bash
 cd frontend && npm install    # Install dependencies
-cd frontend && npm run build  # Production build (outputs to custom_components/.../frontend/)
+cd frontend && npm run typecheck  # Type check with the TypeScript 7 compiler (tsc --noEmit)
+cd frontend && npm run build  # Type check + production build via esbuild (outputs to custom_components/.../frontend/)
 cd frontend && npm run watch  # Watch mode with auto-rebuild
 cd frontend && npm test       # Run vitest unit tests (watch mode)
 cd frontend && npm test -- --run  # Run tests once (CI mode)

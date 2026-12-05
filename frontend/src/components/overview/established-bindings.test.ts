@@ -198,7 +198,7 @@ describe("EstablishedBindings", () => {
 
       await elementUpdated(element);
 
-      const { events, cleanup } = captureEvents(element, "verify-binding");
+      const { events, cleanup } = captureEvents<{ binding: unknown }>(element, "verify-binding");
 
       const verifyBtn = queryShadow(element, ".btn-icon.verify") as HTMLButtonElement;
       verifyBtn?.click();
@@ -217,7 +217,7 @@ describe("EstablishedBindings", () => {
 
       await elementUpdated(element);
 
-      const { events, cleanup } = captureEvents(element, "delete-binding");
+      const { events, cleanup } = captureEvents<{ binding: unknown }>(element, "delete-binding");
 
       const deleteBtn = queryShadow(element, ".btn-icon.delete") as HTMLButtonElement;
       deleteBtn?.click();
@@ -236,7 +236,7 @@ describe("EstablishedBindings", () => {
 
       await elementUpdated(element);
 
-      const { events, cleanup } = captureEvents(element, "navigate-device");
+      const { events, cleanup } = captureEvents<{ deviceId: string }>(element, "navigate-device");
 
       const deviceLink = queryShadow(element, ".device-link") as HTMLElement;
       deviceLink?.click();
@@ -258,7 +258,7 @@ describe("EstablishedBindings", () => {
 
       await elementUpdated(element);
 
-      const { events, cleanup } = captureEvents(element, "repair-acl");
+      const { events, cleanup } = captureEvents<{ binding: unknown }>(element, "repair-acl");
 
       const repairIcon = queryShadow(element, ".repair-icon") as HTMLElement;
       repairIcon?.click();
