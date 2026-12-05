@@ -946,7 +946,9 @@ def _serialize_value(value: Any) -> dict[str, Any]:
         vol.Required("type"): WS_TYPE_CREATE_BINDING,
         vol.Required("source_node_id"): vol.Coerce(int),
         vol.Required("source_endpoint_id"): vol.Coerce(int),
-        vol.Required("cluster_id"): vol.Coerce(int),
+        # Optional per the Binding TargetStruct (Matter core spec 9.6): omitted
+        # or null creates a wildcard binding covering every cluster (#335).
+        vol.Optional("cluster_id"): vol.Any(None, vol.Coerce(int)),
         vol.Optional("target_node_id"): vol.Coerce(int),
         vol.Optional("target_endpoint_id"): vol.Coerce(int),
         vol.Optional("target_group_id"): vol.Coerce(int),
@@ -974,7 +976,7 @@ async def ws_create_binding(
         hass,
         source_node_id=msg["source_node_id"],
         source_endpoint_id=msg["source_endpoint_id"],
-        cluster_id=msg["cluster_id"],
+        cluster_id=msg.get("cluster_id"),
         target_node_id=msg.get("target_node_id"),
         target_endpoint_id=msg.get("target_endpoint_id"),
         target_group_id=msg.get("target_group_id"),
@@ -1067,7 +1069,8 @@ async def ws_list_acl(
         vol.Required("target_node_id"): vol.Coerce(int),
         vol.Required("target_endpoint_id"): vol.Coerce(int),
         vol.Required("source_node_id"): vol.Coerce(int),
-        vol.Required("cluster_id"): vol.Coerce(int),
+        # Omitted/null for a wildcard binding: grants any cluster on the endpoint
+        vol.Optional("cluster_id"): vol.Any(None, vol.Coerce(int)),
     }
 )
 @websocket_api.async_response
@@ -1092,7 +1095,7 @@ async def ws_provision_acl(
         source_node_id=msg["source_node_id"],
         target_node_id=msg["target_node_id"],
         target_endpoint_id=msg["target_endpoint_id"],
-        cluster_id=msg["cluster_id"],
+        cluster_id=msg.get("cluster_id"),
     )
 
     if result.success:
@@ -1265,7 +1268,7 @@ async def ws_cleanup_group_keys(
         vol.Optional("target_node_id"): vol.Coerce(int),
         vol.Optional("target_endpoint_id"): vol.Coerce(int),
         vol.Optional("target_group_id"): vol.Coerce(int),
-        vol.Optional("cluster_id"): vol.Coerce(int),
+        vol.Optional("cluster_id"): vol.Any(None, vol.Coerce(int)),
         vol.Optional("verify", default=True): bool,
         vol.Optional("remove_acl", default=True): bool,
         vol.Optional("remove_group", default=True): bool,

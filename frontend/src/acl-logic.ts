@@ -44,7 +44,9 @@ export const DEFAULT_CLUSTER_PRIVILEGE = ACL_PRIVILEGE_OPERATE;
  * @param clusterId - The Matter cluster ID
  * @returns The recommended privilege level (defaults to OPERATE)
  */
-export function getRecommendedPrivilege(clusterId: number): number {
+export function getRecommendedPrivilege(clusterId: number | null): number {
+  // A wildcard binding (null = any cluster) needs Operate like bound clusters.
+  if (clusterId === null) return DEFAULT_CLUSTER_PRIVILEGE;
   return CLUSTER_PRIVILEGE_MAP[clusterId] ?? DEFAULT_CLUSTER_PRIVILEGE;
 }
 

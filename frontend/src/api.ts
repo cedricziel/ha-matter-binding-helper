@@ -46,7 +46,7 @@ export async function createBinding(
   hass: HomeAssistant,
   sourceNodeId: number,
   sourceEndpointId: number,
-  clusterId: number,
+  clusterId: number | null,  // null = wildcard binding ("any cluster")
   targetNodeId?: number,
   targetEndpointId?: number,
   targetGroupId?: number,
@@ -57,7 +57,7 @@ export async function createBinding(
     type: `${DOMAIN}/create_binding`,
     source_node_id: sourceNodeId,
     source_endpoint_id: sourceEndpointId,
-    cluster_id: clusterId,
+    ...(clusterId !== null && { cluster_id: clusterId }),
     verify,
     provision_acl: provisionACL,
     ...(targetNodeId !== undefined && { target_node_id: targetNodeId }),

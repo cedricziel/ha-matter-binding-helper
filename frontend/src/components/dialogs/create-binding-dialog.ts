@@ -11,6 +11,10 @@ import { buttonStyles, stateStyles, formStyles } from "../../styles/shared-style
 import { dialogBaseStyles } from "../../styles/dialog-styles";
 import type { MatterNode, MatterEndpoint, MatterGroup } from "../../types";
 import { getClusterName } from "../../types";
+
+/** Select value for the wildcard ("any cluster") binding option. */
+const ANY_CLUSTER_VALUE = "any";
+const ANY_CLUSTER_LABEL = "All clusters (wildcard)";
 import {
   groupControlClusters,
   groupDefaultCluster,
@@ -144,6 +148,14 @@ export class CreateBindingDialog extends LitElement {
   /** Internal state for selected cluster */
   @state()
   private _selectedClusterId: number | null = null;
+
+  /**
+   * Wildcard binding: omit the TargetStruct's optional Cluster field so the
+   * binding covers every cluster the source sends (Matter core spec 9.6), e.g.
+   * a dimmer driving both On/Off and Level Control with one binding.
+   */
+  @state()
+  private _anyCluster = false;
 
   /** Whether the binding targets a device or a group */
   @state()
@@ -291,21 +303,29 @@ export class CreateBindingDialog extends LitElement {
                 name="groupCluster"
                 required
                 @change=${this._handleClusterChange}
-                .value=${this._selectedClusterId?.toString() ?? ""}
+                .value=${this._anyCluster
+                  ? ANY_CLUSTER_VALUE
+                  : (this._selectedClusterId?.toString() ?? "")}
               >
                 ${clusterChoices.map(
                   (clusterId) => html`
                     <option
                       value=${clusterId}
-                      ?selected=${clusterId === this._selectedClusterId}
+                      ?selected=${!this._anyCluster &&
+                      clusterId === this._selectedClusterId}
                     >
                       ${getClusterName(clusterId)}
                     </option>
                   `
                 )}
+                <option value=${ANY_CLUSTER_VALUE} ?selected=${this._anyCluster}>
+                  ${ANY_CLUSTER_LABEL}
+                </option>
               </select>
               <div class="cluster-info">
-                The source will multicast this cluster's commands to the group.
+                ${this._anyCluster
+                  ? "The source will multicast commands of every cluster it sends to the group."
+                  : "The source will multicast this cluster's commands to the group."}
               </div>
             </div>
           `
@@ -399,16 +419,21 @@ export class CreateBindingDialog extends LitElement {
           name="cluster"
           required
           @change=${this._handleClusterChange}
-          .value=${this._selectedClusterId?.toString() ?? ""}
+          .value=${this._anyCluster
+            ? ANY_CLUSTER_VALUE
+            : (this._selectedClusterId?.toString() ?? "")}
         >
           ${compatibleClusters.map(
             (clusterId) => html`
               <option value=${clusterId}>${getClusterName(clusterId)}</option>
             `
           )}
+          <option value=${ANY_CLUSTER_VALUE}>${ANY_CLUSTER_LABEL}</option>
         </select>
         <div class="cluster-info">
-          The binding will allow the source to control this cluster on the target.
+          ${this._anyCluster
+            ? "One binding covers every cluster the source sends (e.g. On/Off and Level Control). Uses fewer of the device's binding and ACL slots."
+            : "The binding will allow the source to control this cluster on the target."}
         </div>
       </div>
     `;
@@ -497,6 +522,7 @@ export class CreateBindingDialog extends LitElement {
     if (!isNaN(nodeId)) {
       // Reset endpoint and cluster selection when node changes
       this._selectedClusterId = null;
+      this._anyCluster = false;
 
       this.dispatchEvent(
         new CustomEvent("target-node-change", {
@@ -515,6 +541,7 @@ export class CreateBindingDialog extends LitElement {
     if (!isNaN(endpointId)) {
       // Reset cluster selection when endpoint changes
       this._selectedClusterId = null;
+      this._anyCluster = false;
 
       this.dispatchEvent(
         new CustomEvent("target-endpoint-change", {
@@ -528,8 +555,13 @@ export class CreateBindingDialog extends LitElement {
 
   private _handleClusterChange(e: Event) {
     const select = e.target as HTMLSelectElement;
+    if (select.value === ANY_CLUSTER_VALUE) {
+      this._anyCluster = true;
+      return;
+    }
     const clusterId = parseInt(select.value, 10);
     if (!isNaN(clusterId)) {
+      this._anyCluster = false;
       this._selectedClusterId = clusterId;
     }
   }
@@ -538,7 +570,9 @@ export class CreateBindingDialog extends LitElement {
     e.preventDefault();
 
     if (this._targetType === "group") {
-      const clusterId = this._selectedClusterId ?? this._groupClusterChoices()[0];
+      const clusterId = this._anyCluster
+        ? null
+        : (this._selectedClusterId ?? this._groupClusterChoices()[0]);
       if (this._selectedGroupId !== null && clusterId !== undefined) {
         this.dispatchEvent(
           new CustomEvent("create-binding", {
@@ -552,7 +586,9 @@ export class CreateBindingDialog extends LitElement {
     }
 
     const compatibleClusters = this._getCompatibleClusters();
-    const clusterId = this._selectedClusterId ?? compatibleClusters[0];
+    const clusterId = this._anyCluster
+      ? null
+      : (this._selectedClusterId ?? compatibleClusters[0]);
 
     if (
       this.selectedTargetNodeId !== null &&
@@ -576,6 +612,7 @@ export class CreateBindingDialog extends LitElement {
   private _handleTargetTypeChange(e: Event) {
     this._targetType = (e.target as HTMLSelectElement).value as "device" | "group";
     this._selectedClusterId = null;
+    this._anyCluster = false;
   }
 
   private _handleTargetGroupChange(e: Event) {
@@ -586,6 +623,7 @@ export class CreateBindingDialog extends LitElement {
       // type (a Lights group defaults to On/Off, a covers group to Window
       // Covering, etc.).
       this._selectedClusterId = null;
+      this._anyCluster = false;
     }
   }
 
