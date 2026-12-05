@@ -73,6 +73,9 @@ export async function deleteBinding(
   targetNodeId?: number,
   targetEndpointId?: number,
   targetGroupId?: number,
+  // The binding's cluster; null selects only a wildcard ("any cluster")
+  // binding. Omit (undefined) to match bindings of any cluster.
+  clusterId?: number | null,
   verify: boolean = true
 ): Promise<BindingVerificationResponse> {
   return hass.callWS({
@@ -83,6 +86,7 @@ export async function deleteBinding(
     ...(targetNodeId !== undefined && { target_node_id: targetNodeId }),
     ...(targetEndpointId !== undefined && { target_endpoint_id: targetEndpointId }),
     ...(targetGroupId !== undefined && { target_group_id: targetGroupId }),
+    ...(clusterId !== undefined && { cluster_id: clusterId }),
   });
 }
 

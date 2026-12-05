@@ -794,6 +794,7 @@ async def delete_binding(
     verify: bool = True,
     remove_acl: bool = True,
     remove_group: bool = True,
+    exact_cluster: bool = False,
 ) -> BindingVerificationResult:
     """Delete a binding with optional verification and ACL cleanup.
 
@@ -804,9 +805,12 @@ async def delete_binding(
         target_node_id: Target node ID to delete (for unicast binding)
         target_endpoint_id: Target endpoint ID to delete (for unicast binding)
         target_group_id: Target group ID to delete (for group binding)
-        cluster_id: Cluster ID of binding to delete (optional, for ACL cleanup)
+        cluster_id: Cluster ID of binding to delete. Without exact_cluster,
+            None matches bindings of any cluster (legacy behaviour).
         verify: If True, verify the binding was deleted by reading back
         remove_acl: If True, remove ACL entry from target device (unicast only)
+        exact_cluster: If True, cluster_id must equal the binding's cluster, so
+            None deletes only a wildcard binding and never its siblings
 
     Returns:
         BindingVerificationResult with success/verification status
@@ -825,6 +829,7 @@ async def delete_binding(
             target_endpoint_id,
             target_group_id,
             cluster_id,
+            exact_cluster,
         )
         cached = get_demo_bindings(source_node_id, source_endpoint_id)
         if removed:
@@ -880,7 +885,12 @@ async def delete_binding(
             b
             for b in current_bindings
             if binding_matches(
-                b, target_node_id, target_endpoint_id, target_group_id, cluster_id
+                b,
+                target_node_id,
+                target_endpoint_id,
+                target_group_id,
+                cluster_id,
+                exact_cluster,
             )
         ]
 
@@ -889,7 +899,12 @@ async def delete_binding(
             b
             for b in current_bindings
             if not binding_matches(
-                b, target_node_id, target_endpoint_id, target_group_id, cluster_id
+                b,
+                target_node_id,
+                target_endpoint_id,
+                target_group_id,
+                cluster_id,
+                exact_cluster,
             )
         ]
 
@@ -1016,7 +1031,12 @@ async def delete_binding(
             read_bindings = await get_bindings(hass, source_node_id, source_endpoint_id)
             binding_still_exists = any(
                 binding_matches(
-                    b, target_node_id, target_endpoint_id, target_group_id, cluster_id
+                    b,
+                    target_node_id,
+                    target_endpoint_id,
+                    target_group_id,
+                    cluster_id,
+                    exact_cluster,
                 )
                 for b in read_bindings
             )

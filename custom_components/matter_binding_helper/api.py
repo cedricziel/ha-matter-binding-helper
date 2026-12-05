@@ -1307,6 +1307,9 @@ async def ws_delete_binding(
         verify=msg.get("verify", True),
         remove_acl=msg.get("remove_acl", True),
         remove_group=msg.get("remove_group", True),
+        # An explicit cluster_id (even null = the wildcard binding) deletes only
+        # that binding; omitting it keeps the legacy "any cluster" match.
+        exact_cluster="cluster_id" in msg,
     )
     _LOGGER.info("ws_delete_binding result: %s", result)
     if result.success:
