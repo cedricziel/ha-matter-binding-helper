@@ -32,6 +32,38 @@ jobs:
       - name: Run ruff format check
         run: ruff format --check custom_components/matter_binding_helper tests scripts
 
+  check-hacs-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check hacs.json matches requirements.txt
+        # sync-hacs.yml only fixes drift after merge; catch it on the PR instead.
+        run: python scripts/sync_hacs_min_ha.py --check
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        # tests/conftest.py (loaded for tests/unit too) imports the integration
+        # test deps, so the full test requirements are needed.
+        run: pip install -r requirements-test.txt
+
+      - name: Run unit tests
+        run: python -m pytest tests/unit -v --tb=short
+
   build-frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -106,7 +138,8 @@ jobs:
 
       - name: Run integration tests (${{ matrix.backend }})
         # tests/e2e needs host networking + real commissioning; it runs in the
-        # dedicated e2e workflow, not here.
+        # dedicated e2e workflow, not here. tests/unit is backend-independent and
+        # runs once in the unit-tests job.
         env:
           MATTER_BACKENDS: ${{ matrix.backend }}
-        run: python -m pytest tests/ -v --tb=short --ignore=tests/e2e
+        run: python -m pytest tests/ -v --tb=short --ignore=tests/e2e --ignore=tests/unit
