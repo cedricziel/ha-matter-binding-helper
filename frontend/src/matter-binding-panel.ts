@@ -1496,9 +1496,7 @@ export class MatterBindingPanel extends LitElement {
   private async _confirmDeleteBinding(): Promise<void> {
     if (!this._pendingDeleteBinding) return;
 
-    const bindingCtx = this._pendingDeleteBinding;
-    const { binding, sourceNode } = bindingCtx;
-    const hasACLToRemove = binding.target_node_id !== null && binding.target_group_id === null;
+    const { binding } = this._pendingDeleteBinding;
 
     // Close the confirm dialog
     this._closeDeleteConfirmDialog();
@@ -1506,10 +1504,9 @@ export class MatterBindingPanel extends LitElement {
     // Initialize progress state
     this._operationProgress = {
       title: "Removing Binding",
-      steps: [
-        { label: "Removing binding from device", status: "pending" },
-        ...(hasACLToRemove ? [{ label: "Cleaning up ACL entry", status: "pending" as const }] : []),
-      ],
+      // The backend removes the deleted binding's ACL grant itself; a second
+      // client-side removal would also strip grants other bindings rely on.
+      steps: [{ label: "Removing binding from device", status: "pending" }],
       currentStepIndex: 0,
       canCancel: false,
       completed: false,
@@ -1543,30 +1540,10 @@ export class MatterBindingPanel extends LitElement {
       return;
     }
 
-    // Step 2: Remove ACL (if applicable)
-    if (hasACLToRemove && binding.target_node_id !== null && binding.target_endpoint_id !== null) {
-      this._updateStepStatus(1, "in_progress");
-      try {
-        const aclResult = await api.removeACL(
-          this.hass,
-          binding.target_node_id,
-          sourceNode.node_id,
-          binding.target_endpoint_id,
-          binding.cluster_id
-        );
-
-        if (aclResult.success) {
-          this._updateStepStatus(1, "success");
-          // Invalidate ACL cache for the target node
-          this._targetACLCache = new Map(this._targetACLCache);
-          this._targetACLCache.delete(binding.target_node_id);
-        } else {
-          this._updateStepStatus(1, "error", this._extractErrorMessage(aclResult.message));
-        }
-      } catch (err) {
-        const message = this._extractErrorMessage(err);
-        this._updateStepStatus(1, "error", message);
-      }
+    // The backend cleaned up this binding's ACL grant; drop the cached ACL.
+    if (binding.target_node_id !== null) {
+      this._targetACLCache = new Map(this._targetACLCache);
+      this._targetACLCache.delete(binding.target_node_id);
     }
 
     this._operationProgress = { ...this._operationProgress!, completed: true };
