@@ -12,11 +12,25 @@ updates:
     directory: "/frontend"
     schedule:
       interval: "weekly"
+    ignore:
+      # TypeScript 7 (native compiler) no longer exposes the JS API that
+      # @rollup/plugin-typescript requires, so the build breaks. Revisit once
+      # the rollup plugin supports it.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "cargo"
     directory: "/devices/rust-device"
     schedule:
       interval: "weekly"
+    ignore:
+      # rs-matter (tracked as a git dependency) re-architected its stack API
+      # (MatterStack/run_eth, KV store, DataModel constructor). rand 0.10 is
+      # coupled to it via the crypto backend. Both need a deliberate port of
+      # the virtual devices; until then Dependabot bumps only break the build.
+      - dependency-name: "rs-matter"
+      - dependency-name: "rand"
+        versions: [">=0.9"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
