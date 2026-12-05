@@ -1,5 +1,53 @@
 # Changelog
 
+## [0.36.1](https://github.com/cedricziel/ha-matter-binding-helper/compare/v0.36.0...v0.36.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **acl:** keep ACL access other bindings still need on delete ([#538](https://github.com/cedricziel/ha-matter-binding-helper/issues/538)) ([bea41d2](https://github.com/cedricziel/ha-matter-binding-helper/commit/bea41d2f2d085e915db7f2fe1f40f769f2331a83))
+* **acl:** only read back and rewrite our fabric's ACL/Binding entries ([#551](https://github.com/cedricziel/ha-matter-binding-helper/issues/551)) ([abee0b2](https://github.com/cedricziel/ha-matter-binding-helper/commit/abee0b2a75e5fca33fb506c14d82a8f169b85142))
+* **api:** require admin for all WebSocket commands ([#530](https://github.com/cedricziel/ha-matter-binding-helper/issues/530)) ([2c59ed6](https://github.com/cedricziel/ha-matter-binding-helper/commit/2c59ed69deedbb9e54b5afbb56274bf40c24225a))
+* **api:** validate Matter id ranges in WebSocket schemas ([#542](https://github.com/cedricziel/ha-matter-binding-helper/issues/542)) ([3fd6c6a](https://github.com/cedricziel/ha-matter-binding-helper/commit/3fd6c6acc635dc309130cb25ad1cff70c70e9131))
+* **automation:** write automations.yaml like HA's config editor ([#533](https://github.com/cedricziel/ha-matter-binding-helper/issues/533)) ([4d5e02a](https://github.com/cedricziel/ha-matter-binding-helper/commit/4d5e02ae5e8baaa4ddb007b06e8c4df549a9c4ae))
+* **bindings:** delete only the selected binding, not its siblings ([#546](https://github.com/cedricziel/ha-matter-binding-helper/issues/546)) ([6599cb9](https://github.com/cedricziel/ha-matter-binding-helper/commit/6599cb98a67446c2273e17c8c28b6dd69f18dc66))
+* **bindings:** never wipe existing bindings on create ([#529](https://github.com/cedricziel/ha-matter-binding-helper/issues/529)) ([6a7dba3](https://github.com/cedricziel/ha-matter-binding-helper/commit/6a7dba3b6a2317e70b382de93a957c8e2706e2de))
+* **bindings:** report unpersisted writes and provisioning failures ([#561](https://github.com/cedricziel/ha-matter-binding-helper/issues/561)) ([511daa6](https://github.com/cedricziel/ha-matter-binding-helper/commit/511daa6448c0a77556d50de67d5c3b040b0c2464))
+* **config_flow:** migrate off deprecated OptionsFlowWithConfigEntry ([#539](https://github.com/cedricziel/ha-matter-binding-helper/issues/539)) ([d2d979d](https://github.com/cedricziel/ha-matter-binding-helper/commit/d2d979d81630b1afb6bc50e950e73067bcfba7cf))
+* **connection:** reconnect direct Matter connection after listener dies ([#540](https://github.com/cedricziel/ha-matter-binding-helper/issues/540)) ([d3a5cae](https://github.com/cedricziel/ha-matter-binding-helper/commit/d3a5cae089b0896842679924267a5c964444b4c7))
+* **frontend:** discard stale binding loads and coalesce overview loads ([#555](https://github.com/cedricziel/ha-matter-binding-helper/issues/555)) ([3de64b6](https://github.com/cedricziel/ha-matter-binding-helper/commit/3de64b6524a45fc5bdfe9f4d876c82b31e3a95c7))
+* **frontend:** keep load and repair-groups errors visible after overview reload ([#527](https://github.com/cedricziel/ha-matter-binding-helper/issues/527)) ([8c5ad5a](https://github.com/cedricziel/ha-matter-binding-helper/commit/8c5ad5ae7a16e9f0b9d5c2492272d6822c89e685))
+* **frontend:** refresh bindings and ACLs after wizard, operations and Refresh ([#549](https://github.com/cedricziel/ha-matter-binding-helper/issues/549)) ([6551227](https://github.com/cedricziel/ha-matter-binding-helper/commit/65512275aff722ee16d21faa0c41e97aba9a6111))
+* **frontend:** reload thermostat schedule when switching devices ([#545](https://github.com/cedricziel/ha-matter-binding-helper/issues/545)) ([27cb954](https://github.com/cedricziel/ha-matter-binding-helper/commit/27cb95476ec42bf2a9303d624de9132dc12416eb))
+* **frontend:** stop Repair All ACLs on cancel and never reopen a closed dialog ([#535](https://github.com/cedricziel/ha-matter-binding-helper/issues/535)) ([7d97551](https://github.com/cedricziel/ha-matter-binding-helper/commit/7d975514bc7924ebb232770440cf20434be5dfee))
+* keep group-auth ACL entries that matterjs-server 1.6 drops as self-ACLs ([#567](https://github.com/cedricziel/ha-matter-binding-helper/issues/567)) ([3be4b6f](https://github.com/cedricziel/ha-matter-binding-helper/commit/3be4b6f314a20683810ed44186d2ea65713c78bc))
+* **manifest:** depend on frontend and panel_custom ([#543](https://github.com/cedricziel/ha-matter-binding-helper/issues/543)) ([ccc20f6](https://github.com/cedricziel/ha-matter-binding-helper/commit/ccc20f6b860361d4829f327b63771747b14a233a))
+* **matter:** serialize read-modify-write of Binding, ACL and GroupKeyMap ([#558](https://github.com/cedricziel/ha-matter-binding-helper/issues/558)) ([d8129fe](https://github.com/cedricziel/ha-matter-binding-helper/commit/d8129fed3c58f982ed1cea1e6acf5411f6f6d50b))
+* **panel:** drop redundant client-side ACL removal after delete ([#554](https://github.com/cedricziel/ha-matter-binding-helper/issues/554)) ([dd3261b](https://github.com/cedricziel/ha-matter-binding-helper/commit/dd3261be5991b03b0fc9cf6a5ac1b53210d0c60d))
+* **registry:** load proprietary registry in executor ([#528](https://github.com/cedricziel/ha-matter-binding-helper/issues/528)) ([9c9ba45](https://github.com/cedricziel/ha-matter-binding-helper/commit/9c9ba457f7adebfe09ef0c6ccda28951b96e82fb))
+* **registry:** match only the Matter node device for a node ([#536](https://github.com/cedricziel/ha-matter-binding-helper/issues/536)) ([e8f2002](https://github.com/cedricziel/ha-matter-binding-helper/commit/e8f20026eed16f1d4475fdb3418baa371146d157))
+* send mandatory-nullable ACL fields so matterjs-server 1.6 writes persist ([#568](https://github.com/cedricziel/ha-matter-binding-helper/issues/568)) ([6855737](https://github.com/cedricziel/ha-matter-binding-helper/commit/6855737c3239d8ef21c6bed72e135d77d6a147f7))
+* **telemetry:** keep installation ID stable and stop spurious reload ([#534](https://github.com/cedricziel/ha-matter-binding-helper/issues/534)) ([41bbc09](https://github.com/cedricziel/ha-matter-binding-helper/commit/41bbc093dd4c42c9dbbb8c16db0835b54a4a3579))
+* **telemetry:** require an explicit opt-in before reporting ([#548](https://github.com/cedricziel/ha-matter-binding-helper/issues/548)) ([ce78bc8](https://github.com/cedricziel/ha-matter-binding-helper/commit/ce78bc8a88ae725f0fddcb2fc696c1bd630b1bf9))
+* **telemetry:** use HA's shared client session and collect data once ([#553](https://github.com/cedricziel/ha-matter-binding-helper/issues/553)) ([a12b56e](https://github.com/cedricziel/ha-matter-binding-helper/commit/a12b56e0cf15a606a12dd2c03876ff0dc3da629f))
+* **thermostat:** round schedule setpoints and validate against device limits ([#556](https://github.com/cedricziel/ha-matter-binding-helper/issues/556)) ([13a0318](https://github.com/cedricziel/ha-matter-binding-helper/commit/13a0318b42b6426a01f5ccc1b950d7ef599cdbbd))
+
+
+### Code Refactoring
+
+* remove unused devices registry loader and fix stale docstrings ([#541](https://github.com/cedricziel/ha-matter-binding-helper/issues/541)) ([04ed6ea](https://github.com/cedricziel/ha-matter-binding-helper/commit/04ed6ea921a75e997732af8fe723d07f0ce85671))
+
+
+### Documentation
+
+* fix CLAUDE.md drift and make devices compose match docs ([#552](https://github.com/cedricziel/ha-matter-binding-helper/issues/552)) ([c424f6b](https://github.com/cedricziel/ha-matter-binding-helper/commit/c424f6bed3eddfa3406bc9bba9deb23a7dc6d396))
+
+
+### Miscellaneous
+
+* **deps-dev:** bump rollup from 4.64.10 to 4.69.3 in /frontend ([#563](https://github.com/cedricziel/ha-matter-binding-helper/issues/563)) ([57a3d02](https://github.com/cedricziel/ha-matter-binding-helper/commit/57a3d02ae30e15bd57e65e6bb45d7807d6bd69ec))
+* **frontend:** remove dead code, fix lint errors and run ESLint in CI ([#559](https://github.com/cedricziel/ha-matter-binding-helper/issues/559)) ([034265d](https://github.com/cedricziel/ha-matter-binding-helper/commit/034265d21a7065349745286a4deeae6a3c633eaf))
+
 ## [0.36.0](https://github.com/cedricziel/ha-matter-binding-helper/compare/v0.35.12...v0.36.0) (2026-12-05)
 
 
