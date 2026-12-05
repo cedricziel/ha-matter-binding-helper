@@ -270,3 +270,34 @@ async def test_remove_acl_entry_dropped_write_is_failure(backend):
 
     assert not result.success
     assert result.error_type.value == "device_rejected"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operation", ["remove", "provision_group"])
+async def test_acl_read_back_runs_inside_the_held_lock(operation):
+    """The read-back happens under the caller's ACL lock without re-taking it."""
+    from custom_components.matter_binding_helper.matter.locks import attribute_lock
+
+    fake = FakeMatterClient(backend="matterjs", node_ids=(SOURCE, TARGET))
+    fake.acl[TARGET] = _acl_seed("matterjs", (SOURCE, ON_OFF))
+    lock = attribute_lock(TARGET, acl.ACL_PATH)
+    held_during_reads = []
+    real_get_acl = acl.get_acl
+
+    async def spy_get_acl(hass, node_id):
+        held_during_reads.append(lock.locked())
+        return await real_get_acl(hass, node_id)
+
+    acl.get_acl = spy_get_acl
+    try:
+        if operation == "remove":
+            call = remove_acl_entry(_hass(fake), TARGET, SOURCE, EP, ON_OFF)
+        else:
+            call = provision_group_acl(_hass(fake), TARGET, GROUP, ON_OFF, EP)
+        result = await asyncio.wait_for(call, timeout=5)  # deadlock -> timeout
+    finally:
+        acl.get_acl = real_get_acl
+
+    assert result.success, result.message
+    assert len(held_during_reads) >= 2  # initial read + read-back
+    assert all(held_during_reads)
