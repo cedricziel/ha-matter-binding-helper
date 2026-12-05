@@ -192,22 +192,25 @@ export class MatterBindingPanel extends LitElement {
     // in the background) so ACLs don't show "Group <id>" until the Groups tab
     // has been opened.
     void this._loadGroupsQuietly();
-    this._loadNodes().then(() => {
-      // Load overview data after nodes are loaded
-      if (this._activeTab === "overview") {
+    this._loadNodes().then((loaded) => {
+      // Load overview data after nodes are loaded (skip if that failed, so
+      // the node load error stays visible)
+      if (loaded && this._activeTab === "overview") {
         this._loadOverviewData();
       }
     });
   }
 
-  private async _loadNodes(): Promise<void> {
+  private async _loadNodes(): Promise<boolean> {
     this._loading = true;
     this._error = null;
     try {
       const response = await api.listNodes(this.hass);
       this._nodes = response.nodes;
+      return true;
     } catch (err) {
       this._error = `Failed to load nodes: ${this._extractErrorMessage(err)}`;
+      return false;
     } finally {
       this._loading = false;
     }
@@ -406,8 +409,9 @@ export class MatterBindingPanel extends LitElement {
   }
 
   private async _loadOverviewData(): Promise<void> {
+    // Don't clear _error here: it may hold an unrelated error or an action
+    // result (e.g. repair groups) that the user still needs to see.
     this._overviewLoading = true;
-    this._error = null;
 
     try {
       // Load all bindings from all endpoints with binding clusters
