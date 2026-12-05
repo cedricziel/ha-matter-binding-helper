@@ -11,7 +11,6 @@ import type {
   SuccessResponse,
   BindingVerificationResponse,
   ProvisionACLResponse,
-  ProvisionACLForBindingsResponse,
   EveScheduleResponse,
   GetScheduleResponse,
   SetScheduleResponse,
@@ -146,51 +145,6 @@ export async function provisionACL(
     target_endpoint_id: targetEndpointId,
     source_node_id: sourceNodeId,
     ...(clusterId !== null && { cluster_id: clusterId }),
-  });
-}
-
-/**
- * Remove an ACL entry from a target device.
- *
- * @param hass - Home Assistant instance
- * @param targetNodeId - Node to remove the ACL entry from
- * @param sourceNodeId - Node whose access is being revoked
- * @param targetEndpointId - Optional: specific endpoint (if omitted, removes all matching)
- * @param clusterId - Optional: specific cluster (if omitted, removes all matching)
- */
-export async function removeACL(
-  hass: HomeAssistant,
-  targetNodeId: number,
-  sourceNodeId: number,
-  targetEndpointId?: number | null,
-  clusterId?: number | null  // null/undefined means "any cluster"
-): Promise<ProvisionACLResponse> {
-  return hass.callWS({
-    type: `${DOMAIN}/remove_acl`,
-    target_node_id: targetNodeId,
-    source_node_id: sourceNodeId,
-    ...(targetEndpointId != null && { target_endpoint_id: targetEndpointId }),
-    ...(clusterId != null && { cluster_id: clusterId }),
-  });
-}
-
-/**
- * Bulk provision ACLs for all existing bindings on an endpoint.
- * Used for "Repair All" functionality to fix bindings created before ACL provisioning.
- *
- * @param hass - Home Assistant instance
- * @param nodeId - Source node with bindings
- * @param endpointId - Endpoint with bindings to repair
- */
-export async function provisionACLForBindings(
-  hass: HomeAssistant,
-  nodeId: number,
-  endpointId: number
-): Promise<ProvisionACLForBindingsResponse> {
-  return hass.callWS({
-    type: `${DOMAIN}/provision_acl_for_bindings`,
-    node_id: nodeId,
-    endpoint_id: endpointId,
   });
 }
 

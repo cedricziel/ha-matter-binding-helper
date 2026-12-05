@@ -5,7 +5,7 @@
  * Shows subject nodes, privilege levels, and target resources.
  */
 
-import { LitElement, html, css, nothing } from "lit";
+import { LitElement, html, css } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { ACLEntry, MatterGroup, MatterNode } from "../../types";
 import { CLUSTER_NAMES } from "../../types";

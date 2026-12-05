@@ -4,19 +4,15 @@
  * Test-first development: Define expected behavior before implementation.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { fixture, html } from "@open-wc/testing";
 import {
   createBindingWithContext,
   createSwitchToLightScenario,
   createBinding,
-  createNode,
-  createEndpoint,
-  TEST_CLUSTERS,
   captureEvents,
   elementUpdated,
   queryShadow,
-  queryShadowAll,
 } from "../../test-utils";
 import type { BindingWithContext } from "../../types";
 

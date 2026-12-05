@@ -4,7 +4,7 @@
  * Test-first development: Define expected behavior before implementation.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { fixture, html } from "@open-wc/testing";
 import {
   createACLEntry,
@@ -14,7 +14,7 @@ import {
   queryShadow,
   queryShadowAll,
 } from "../../test-utils";
-import type { ACLEntry, MatterNode } from "../../types";
+import type { ACLEntry } from "../../types";
 
 // Import component (will be created after tests)
 import "./acl-section";

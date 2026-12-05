@@ -15,7 +15,7 @@ import {
   queryShadowAll,
   TEST_CLUSTERS,
 } from "../../test-utils";
-import type { MatterNode, MatterEndpoint, BindingWizardState } from "../../types";
+import type { BindingWizardState } from "../../types";
 
 // Import component (will be created after tests)
 import "./binding-wizard";

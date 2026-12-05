@@ -21,7 +21,6 @@ import {
   WEEKEND,
   minutesToTime,
   timeToMinutes,
-  formatTemperature,
 } from "./types";
 import * as api from "./api";
 
@@ -35,17 +34,6 @@ const DAY_NAMES: Record<ScheduleDay, string> = {
   friday: "Fri",
   saturday: "Sat",
   away: "Away",
-};
-
-const DAY_FULL_NAMES: Record<ScheduleDay, string> = {
-  sunday: "Sunday",
-  monday: "Monday",
-  tuesday: "Tuesday",
-  wednesday: "Wednesday",
-  thursday: "Thursday",
-  friday: "Friday",
-  saturday: "Saturday",
-  away: "Away Mode",
 };
 
 @customElement("thermostat-schedule-editor")

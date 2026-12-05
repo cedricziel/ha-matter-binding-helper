@@ -14,7 +14,6 @@ import type {
   HomeAssistant,
   AutomationRecommendation,
   CreateAutomationResponse,
-  EntityOption,
 } from "../../types";
 
 /**

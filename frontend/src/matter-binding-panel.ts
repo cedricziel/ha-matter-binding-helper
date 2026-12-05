@@ -3,7 +3,7 @@
  * Main panel component for managing Matter bindings
  */
 
-import { LitElement, html, css, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type {
   HomeAssistant,
@@ -18,19 +18,18 @@ import type {
   ACLEntry,
   OperationErrorType,
   BindingWizardState,
-  ProvisionACLForBindingsResponse,
   OperationProgressState,
   OperationStep,
   ACLProgressEvent,
   GroupProgressEvent,
 } from "./types";
-import { CLUSTER_NAMES, CLUSTER_ON_OFF, getClusterName, getDeviceTypeName, getClusterBindingDescription, AUTOMATION_TEMPLATES, EVE_CLUSTER_ID, isProprietaryCluster, getClusterInfo, hasThermostatSchedule, EVENT_ACL_PROGRESS, EVENT_GROUP_PROGRESS } from "./types";
+import { getClusterName, getDeviceTypeName, getClusterBindingDescription, AUTOMATION_TEMPLATES, EVE_CLUSTER_ID, hasThermostatSchedule, EVENT_ACL_PROGRESS, EVENT_GROUP_PROGRESS } from "./types";
 import { findMatchingDevice, type DeviceDefinition } from "./device-registry";
 import "./thermostat-schedule-editor";
 import { computeBindingRecommendations } from "./recommendation-logic";
 import { groupProgressStepStatus, isRelevantGroupProgress } from "./group-progress-logic";
-import { filterValidTargetEndpoints, getFirstValidTargetEndpoint, countCompatibleClusters, filterControlClusters } from "./binding-ui-logic";
-import { aclEntryGrantsNode, getRecommendedPrivilege, PRIVILEGE_OPTIONS } from "./acl-logic";
+import { getFirstValidTargetEndpoint } from "./binding-ui-logic";
+import { aclEntryGrantsNode, getRecommendedPrivilege } from "./acl-logic";
 import * as api from "./api";
 
 // Import extracted components
@@ -102,9 +101,6 @@ export class MatterBindingPanel extends LitElement {
   // Binding wizard state
   @state() private _bindingWizard: BindingWizardState | null = null;
   @state() private _aclRepairInProgress: Map<string, boolean> = new Map();
-  @state() private _bulkRepairInProgress = false;
-  @state() private _bulkRepairResult: ProvisionACLForBindingsResponse | null = null;
-  @state() private _showBulkRepairModal = false;
 
   // Request bookkeeping for concurrent loads (non-reactive)
   private _bindingsLoadSeq = 0;
@@ -615,45 +611,6 @@ export class MatterBindingPanel extends LitElement {
     }
   }
 
-  private _selectEndpoint(e: Event, endpoint: MatterEndpoint): void {
-    e.stopPropagation(); // Prevent node toggle
-    if (!endpoint.has_binding_cluster) return;
-    // Clear verification result when switching endpoints
-    this._lastVerificationResult = null;
-    this._selectedSourceEndpoint = endpoint;
-    this._loadBindings();
-  }
-
-  private async _deleteBinding(binding: Binding): Promise<void> {
-    if (!confirm("Are you sure you want to delete this binding?")) return;
-
-    const actionKey = `delete-tab-${binding.node_id}-${binding.endpoint_id}-${binding.target_node_id}-${binding.target_endpoint_id}`;
-    this._actionInProgress = actionKey;
-
-    try {
-      const result = await api.deleteBinding(
-        this.hass,
-        binding.node_id,
-        binding.endpoint_id,
-        binding.target_node_id ?? undefined,
-        binding.target_endpoint_id ?? undefined,
-        binding.target_group_id ?? undefined,
-        binding.cluster_id
-      );
-      this._lastVerificationResult = {
-        success: result.success,
-        verified: result.verified,
-        message: result.message,
-        error_type: result.error_type,
-      };
-      await this._loadBindings();
-    } catch (err) {
-      this._error = `Failed to delete binding: ${this._extractErrorMessage(err)}`;
-    } finally {
-      this._actionInProgress = null;
-    }
-  }
-
   private async _verifyBindings(): Promise<void> {
     if (!this._selectedSourceNode || !this._selectedSourceEndpoint) return;
 
@@ -1033,23 +990,6 @@ export class MatterBindingPanel extends LitElement {
     this._pendingManualBinding = null;
   }
 
-  private _getNodeName(nodeId: number): string {
-    const node = this._nodes.find((n) => n.node_id === nodeId);
-    return node?.name || `Node ${nodeId}`;
-  }
-
-  private _getNodeDeviceId(nodeId: number): string | null | undefined {
-    const node = this._nodes.find((n) => n.node_id === nodeId);
-    return node?.ha_device_id;
-  }
-
-  private _getClusterName(clusterId: number | null): string {
-    if (clusterId === null) {
-      return "Any Cluster";
-    }
-    return CLUSTER_NAMES[clusterId] || `Cluster 0x${clusterId.toString(16)}`;
-  }
-
   private async _submitSurvey(): Promise<void> {
     this._surveySubmitting = true;
     try {
@@ -1270,7 +1210,6 @@ export class MatterBindingPanel extends LitElement {
           @step-change=${this._handleWizardStepChange}
           @close=${this._handleWizardClose}
         ></matter-binding-wizard>
-        ${this._showBulkRepairModal ? this._renderBulkRepairModal() : nothing}
         <matter-operation-progress-dialog
           .open=${this._operationProgress !== null}
           .progress=${this._operationProgress}
@@ -1320,12 +1259,11 @@ export class MatterBindingPanel extends LitElement {
           <span class="count-badge">${this._allBindings.length}</span>
           ${bindingsWithMissingACL.length > 0 ? html`
             <button
-              class="btn btn-small btn-repair ${this._bulkRepairInProgress ? "btn-loading" : ""}"
-              ?disabled=${this._bulkRepairInProgress}
+              class="btn btn-small btn-repair"
               @click=${this._repairAllACLs}
               title="Repair ACL permissions for all bindings"
             >
-              ${this._bulkRepairInProgress ? "Repairing..." : `🔧 Repair All (${bindingsWithMissingACL.length})`}
+              🔧 Repair All (${bindingsWithMissingACL.length})
             </button>
           ` : nothing}
         </div>
@@ -1715,7 +1653,6 @@ export class MatterBindingPanel extends LitElement {
   private _renderDeviceDetails(node: MatterNode) {
     const deviceInfo = node.device_info;
     const primaryDeviceType = this._getPrimaryDeviceType(node);
-    const totalEndpoints = node.endpoints.length;
 
     return html`
       <div class="device-details">
@@ -2715,77 +2652,6 @@ export class MatterBindingPanel extends LitElement {
     if (this._operationProgress && !this._operationAborted) {
       this._operationProgress = { ...this._operationProgress, completed: true, canCancel: false };
     }
-  }
-
-  private _closeBulkRepairModal(): void {
-    this._showBulkRepairModal = false;
-    this._bulkRepairResult = null;
-  }
-
-  // =============================================================================
-  // Bulk Repair Modal Render
-  // =============================================================================
-
-  private _renderBulkRepairModal() {
-    if (!this._showBulkRepairModal || !this._bulkRepairResult) return nothing;
-
-    const result = this._bulkRepairResult;
-    const failed = result.total - result.succeeded;
-
-    return html`
-      <div class="dialog-overlay" @click=${this._closeBulkRepairModal}>
-        <div class="dialog" style="max-width: 500px;" @click=${(e: Event) => e.stopPropagation()}>
-          <div class="dialog-header">ACL Repair Results</div>
-
-          <div class="bulk-repair-summary">
-            <div class="bulk-repair-stat">
-              <div class="bulk-repair-stat-value">${result.total}</div>
-              <div class="bulk-repair-stat-label">Total</div>
-            </div>
-            <div class="bulk-repair-stat success">
-              <div class="bulk-repair-stat-value">${result.succeeded}</div>
-              <div class="bulk-repair-stat-label">Succeeded</div>
-            </div>
-            ${failed > 0 ? html`
-              <div class="bulk-repair-stat failed">
-                <div class="bulk-repair-stat-value">${failed}</div>
-                <div class="bulk-repair-stat-label">Failed</div>
-              </div>
-            ` : nothing}
-          </div>
-
-          ${result.results.length > 0 ? html`
-            <div class="bulk-repair-results">
-              ${result.results.map(item => {
-                const targetNode = this._nodes.find(n => n.node_id === item.target_node_id);
-                return html`
-                  <div class="bulk-repair-item">
-                    <span class="bulk-repair-item-icon ${item.success ? "success" : "failed"}">
-                      ${item.success ? "✓" : "✗"}
-                    </span>
-                    <span>
-                      ${targetNode?.name || `Node ${item.target_node_id}`}
-                      (EP ${item.target_endpoint_id}, Cluster ${getClusterName(item.cluster_id)})
-                      ${!item.success ? html`<br><small style="color: var(--error-color);">${this._extractErrorMessage(item.message)}</small>` : nothing}
-                    </span>
-                  </div>
-                `;
-              })}
-            </div>
-          ` : html`
-            <div style="text-align: center; padding: 16px; color: var(--secondary-text-color);">
-              No bindings found to repair.
-            </div>
-          `}
-
-          <div class="dialog-actions">
-            <button type="button" class="btn btn-primary" @click=${this._closeBulkRepairModal}>
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
   }
 }
 
