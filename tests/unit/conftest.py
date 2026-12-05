@@ -211,12 +211,6 @@ homeassistant_components_websocket_api.websocket_command = lambda x: lambda f: f
 homeassistant_components_websocket_api.async_response = lambda f: f
 homeassistant_components_websocket_api.async_register_command = MagicMock()
 
-# Set up automation config store
-mock_config_store = MagicMock()
-homeassistant_components_automation_config.async_get_config_store = MagicMock(
-    return_value=mock_config_store
-)
-
 homeassistant.components.websocket_api = homeassistant_components_websocket_api
 homeassistant.components.automation = homeassistant_components_automation
 homeassistant.components.automation.config = homeassistant_components_automation_config
@@ -251,3 +245,42 @@ except ImportError:
     aiohttp_mock.ClientError = type("ClientError", (Exception,), {})
     aiohttp_mock.ClientTimeout = MagicMock
     sys.modules["aiohttp"] = aiohttp_mock
+
+# Minimal stand-ins for HA's YAML/file helpers used to write automations.yaml.
+# Backed by PyYAML so tests exercise real file round-trips.
+import os as _os
+import tempfile as _tempfile
+import types as _types
+
+import yaml as _yaml
+
+homeassistant_util = _types.ModuleType("homeassistant.util")
+homeassistant_util_yaml = _types.ModuleType("homeassistant.util.yaml")
+homeassistant_util_file = _types.ModuleType("homeassistant.util.file")
+
+
+def _fake_load_yaml(fname, secrets=None):
+    with open(fname, encoding="utf-8") as f:
+        return _yaml.safe_load(f)
+
+
+def _fake_dump(data):
+    return _yaml.safe_dump(data, default_flow_style=False, allow_unicode=True)
+
+
+def _fake_write_utf8_file_atomic(filename, utf8_data, private=False, mode="w"):
+    fd, tmp = _tempfile.mkstemp(dir=_os.path.dirname(filename) or ".")
+    with _os.fdopen(fd, mode, encoding="utf-8") as f:
+        f.write(utf8_data)
+    _os.replace(tmp, filename)
+
+
+homeassistant_util_yaml.load_yaml = _fake_load_yaml
+homeassistant_util_yaml.dump = _fake_dump
+homeassistant_util_file.write_utf8_file_atomic = _fake_write_utf8_file_atomic
+homeassistant_util.yaml = homeassistant_util_yaml
+homeassistant_util.file = homeassistant_util_file
+homeassistant.util = homeassistant_util
+sys.modules["homeassistant.util"] = homeassistant_util
+sys.modules["homeassistant.util.yaml"] = homeassistant_util_yaml
+sys.modules["homeassistant.util.file"] = homeassistant_util_file
