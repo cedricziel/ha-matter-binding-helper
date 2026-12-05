@@ -18,8 +18,8 @@ from custom_components.matter_binding_helper.matter.group_keys import (
     cleanup_stale_group_keys,
     is_resource_exhausted,
     parse_key_set_indices,
-    remove_group_key,
     removable_key_sets,
+    remove_group_key,
 )
 from custom_components.matter_binding_helper.matter.group_store import (
     _GROUP_STORE_KEY,

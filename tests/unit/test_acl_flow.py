@@ -6,7 +6,6 @@ real-device e2e run.
 """
 
 from types import SimpleNamespace
-
 from unittest.mock import MagicMock
 
 import pytest

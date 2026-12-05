@@ -44,11 +44,19 @@ async def test_list_nodes_contains_endpoint_info(ws_client):
     result = await ws_client.call("matter_binding_helper/list_nodes")
 
     for node in result["nodes"]:
-        if node["node_id"] in (DEMO_LIGHT_NODE_ID, DEMO_SWITCH_NODE_ID, DEMO_DIMMER_NODE_ID):
+        if node["node_id"] in (
+            DEMO_LIGHT_NODE_ID,
+            DEMO_SWITCH_NODE_ID,
+            DEMO_DIMMER_NODE_ID,
+        ):
             assert "endpoints" in node, f"Node {node['node_id']} missing endpoints"
             # Demo endpoints have endpoint_id key
-            endpoint_ids = [ep.get("endpoint_id") or ep.get("id") for ep in node["endpoints"]]
-            assert 1 in endpoint_ids, f"Node {node['node_id']} missing endpoint 1 (device)"
+            endpoint_ids = [
+                ep.get("endpoint_id") or ep.get("id") for ep in node["endpoints"]
+            ]
+            assert 1 in endpoint_ids, (
+                f"Node {node['node_id']} missing endpoint 1 (device)"
+            )
 
 
 @pytest.mark.asyncio
@@ -78,9 +86,15 @@ async def test_dimmable_light_has_correct_clusters(ws_client):
 
     # Check server clusters (demo mode uses server_clusters)
     server_clusters = endpoint.get("server_clusters", [])
-    assert CLUSTER_ON_OFF in server_clusters, f"On/Off cluster missing. Found: {server_clusters}"
-    assert CLUSTER_LEVEL_CONTROL in server_clusters, f"Level Control missing. Found: {server_clusters}"
-    assert CLUSTER_BINDING in server_clusters, f"Binding cluster missing. Found: {server_clusters}"
+    assert CLUSTER_ON_OFF in server_clusters, (
+        f"On/Off cluster missing. Found: {server_clusters}"
+    )
+    assert CLUSTER_LEVEL_CONTROL in server_clusters, (
+        f"Level Control missing. Found: {server_clusters}"
+    )
+    assert CLUSTER_BINDING in server_clusters, (
+        f"Binding cluster missing. Found: {server_clusters}"
+    )
 
 
 @pytest.mark.asyncio
@@ -110,7 +124,9 @@ async def test_switch_has_binding_cluster(ws_client):
 
     # Check server clusters for Binding (switches have Binding as server)
     server_clusters = endpoint.get("server_clusters", [])
-    assert CLUSTER_BINDING in server_clusters, f"Binding cluster missing. Found: {server_clusters}"
+    assert CLUSTER_BINDING in server_clusters, (
+        f"Binding cluster missing. Found: {server_clusters}"
+    )
 
 
 @pytest.mark.asyncio

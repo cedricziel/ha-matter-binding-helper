@@ -14,6 +14,10 @@ import pytest
 
 from custom_components.matter_binding_helper.const import CONF_DEMO_MODE, DOMAIN
 from custom_components.matter_binding_helper.matter import demo, groups
+from custom_components.matter_binding_helper.matter.group_store import (
+    _GROUP_STORE_KEY,
+    GroupStore,
+)
 from custom_components.matter_binding_helper.matter.groups import (
     GROUP_ALREADY_EXISTS_CODE,
     GROUP_NOT_FOUND_CODE,
@@ -26,10 +30,6 @@ from custom_components.matter_binding_helper.matter.groups import (
     remove_from_group,
 )
 from custom_components.matter_binding_helper.matter.models import GroupOperationResult
-from custom_components.matter_binding_helper.matter.group_store import (
-    _GROUP_STORE_KEY,
-    GroupStore,
-)
 
 
 def test_device_group_name_clamps_to_16_chars():

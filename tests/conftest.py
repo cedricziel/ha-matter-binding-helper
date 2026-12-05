@@ -7,17 +7,23 @@ All containers are managed individually by testcontainers.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import time
+from collections.abc import Generator
 from pathlib import Path
-from typing import Any, Generator
+from typing import Any
 
 import pytest
 import pytest_asyncio
 import requests
 from testcontainers.core.container import DockerContainer
 from websockets.asyncio.client import connect
+
+
+class HAWebSocketError(Exception):
+    """A Home Assistant WebSocket command returned success=false."""
 
 
 class HAWebSocketClient:
@@ -39,7 +45,7 @@ class HAWebSocketClient:
             if response.get("id") == msg["id"]:
                 if not response.get("success", True):
                     error = response.get("error", {})
-                    raise Exception(error.get("message", "Unknown error"))
+                    raise HAWebSocketError(error.get("message", "Unknown error"))
                 return response.get("result", response)
 
 
@@ -70,8 +76,9 @@ class HABootstrapper:
             if resp.status_code == 200:
                 steps = resp.json()
                 return "user" not in steps
-        except Exception:
-            pass
+        except (requests.exceptions.RequestException, ValueError):
+            # Unreachable or non-JSON response: assume onboarding is needed.
+            return True
         return True
 
     def complete_onboarding(
@@ -128,30 +135,38 @@ class HABootstrapper:
 
         return access_token
 
-    def create_long_lived_token(self, access_token: str, name: str = "Test Token") -> str | None:
+    def create_long_lived_token(
+        self, access_token: str, name: str = "Test Token"
+    ) -> str | None:
         """Create a long-lived access token via WebSocket."""
 
         async def _create_token():
-            ws_url = self.base_url.replace("http://", "ws://").replace("https://", "wss://")
+            ws_url = self.base_url.replace("http://", "ws://").replace(
+                "https://", "wss://"
+            )
             ws_url = ws_url + "/api/websocket"
 
             async with connect(ws_url) as ws:
                 msg = json.loads(await ws.recv())
                 assert msg["type"] == "auth_required"
 
-                await ws.send(json.dumps({"type": "auth", "access_token": access_token}))
+                await ws.send(
+                    json.dumps({"type": "auth", "access_token": access_token})
+                )
 
                 msg = json.loads(await ws.recv())
                 if msg["type"] != "auth_ok":
                     return None
 
                 await ws.send(
-                    json.dumps({
-                        "id": 1,
-                        "type": "auth/long_lived_access_token",
-                        "client_name": name,
-                        "lifespan": 365,
-                    })
+                    json.dumps(
+                        {
+                            "id": 1,
+                            "type": "auth/long_lived_access_token",
+                            "client_name": name,
+                            "lifespan": 365,
+                        }
+                    )
                 )
 
                 msg = json.loads(await ws.recv())
@@ -163,17 +178,18 @@ class HABootstrapper:
 
     def set_component_debug_logging(self, access_token: str) -> None:
         """Raise the integration's log level so e2e failures show each device write."""
-        try:
+        # Diagnostics only: never fail the run over a logger tweak.
+        with contextlib.suppress(requests.exceptions.RequestException):
             self.session.post(
                 f"{self.base_url}/api/services/logger/set_level",
                 headers={"Authorization": f"Bearer {access_token}"},
                 json={"custom_components.matter_binding_helper": "debug"},
                 timeout=10,
             )
-        except Exception:  # noqa: BLE001 - diagnostics only
-            pass
 
-    def install_matter_integration(self, access_token: str, matter_server_url: str) -> str | None:
+    def install_matter_integration(
+        self, access_token: str, matter_server_url: str
+    ) -> str | None:
         """Install Matter integration via REST API config flow."""
         headers = {"Authorization": f"Bearer {access_token}"}
 
@@ -291,7 +307,9 @@ class HABootstrapper:
                 if self._commission_once(access_token, pairing_code):
                     return True
             except (TimeoutError, OSError) as err:
-                print(f"[testcontainers] Commissioning attempt {attempt} raised: {err!r}")
+                print(
+                    f"[testcontainers] Commissioning attempt {attempt} raised: {err!r}"
+                )
             if attempt < attempts:
                 print(
                     f"[testcontainers] Commissioning attempt {attempt}/{attempts} "
@@ -304,14 +322,18 @@ class HABootstrapper:
         """Single commissioning attempt via the Matter integration's WS API."""
 
         async def _commission():
-            ws_url = self.base_url.replace("http://", "ws://").replace("https://", "wss://")
+            ws_url = self.base_url.replace("http://", "ws://").replace(
+                "https://", "wss://"
+            )
             ws_url = ws_url + "/api/websocket"
 
             async with connect(ws_url) as ws:
                 msg = json.loads(await ws.recv())
                 assert msg["type"] == "auth_required"
 
-                await ws.send(json.dumps({"type": "auth", "access_token": access_token}))
+                await ws.send(
+                    json.dumps({"type": "auth", "access_token": access_token})
+                )
 
                 msg = json.loads(await ws.recv())
                 if msg["type"] != "auth_ok":
@@ -319,11 +341,15 @@ class HABootstrapper:
                     return False
 
                 # Commission device using Matter integration
-                await ws.send(json.dumps({
-                    "id": 1,
-                    "type": "matter/commission",
-                    "code": pairing_code,
-                }))
+                await ws.send(
+                    json.dumps(
+                        {
+                            "id": 1,
+                            "type": "matter/commission",
+                            "code": pairing_code,
+                        }
+                    )
+                )
 
                 # Wait for commissioning result (can take a while)
                 msg = json.loads(await asyncio.wait_for(ws.recv(), timeout=120))
@@ -382,6 +408,7 @@ def project_root() -> Path:
 def docker_network():
     """Create a Docker network for test containers to communicate."""
     import docker
+
     client = docker.from_env()
 
     network_name = "matter-test-network"
@@ -399,10 +426,8 @@ def docker_network():
     yield network
 
     print(f"\n[testcontainers] Removing Docker network: {network_name}")
-    try:
+    with contextlib.suppress(docker.errors.APIError):
         network.remove()
-    except Exception:
-        pass
 
 
 # Matter server backends under test. HA is migrating from the Python server to
@@ -480,17 +505,17 @@ def matter_server_container(
     print(f"[testcontainers] Waiting for Matter Server at ws://{host}:{port}/ws...")
     start = time.time()
     while time.time() - start < 90:
+        import socket
+
         try:
-            import socket
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.settimeout(2)
-            result = sock.connect_ex((host, int(port)))
-            sock.close()
-            if result == 0:
-                print("[testcontainers] Matter Server is ready!")
-                break
-        except Exception:
-            pass
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.settimeout(2)
+                result = sock.connect_ex((host, int(port)))
+        except OSError:
+            result = -1
+        if result == 0:
+            print("[testcontainers] Matter Server is ready!")
+            break
         time.sleep(2)
     else:
         pytest.fail("Matter Server did not become ready in time")
@@ -502,9 +527,12 @@ def matter_server_container(
 
 
 @pytest.fixture(scope="session")
-def dimmable_light_container(project_root: Path, docker_network) -> Generator[DockerContainer, None, None]:
+def dimmable_light_container(
+    project_root: Path, docker_network
+) -> Generator[DockerContainer, None, None]:
     """Start dimmable light Matter device container."""
     import docker
+
     client = docker.from_env()
 
     # Build the image
@@ -513,7 +541,7 @@ def dimmable_light_container(project_root: Path, docker_network) -> Generator[Do
 
     print(f"\n[testcontainers] Building dimmable light image from {dockerfile_path}...")
     try:
-        image, logs = client.images.build(
+        _image, logs = client.images.build(
             path=str(dockerfile_path),
             tag=image_tag,
             buildargs={"BINARY": "dimmable_light"},
@@ -522,7 +550,7 @@ def dimmable_light_container(project_root: Path, docker_network) -> Generator[Do
         for log in logs:
             if "stream" in log:
                 print(log["stream"].strip())
-    except Exception as e:
+    except (docker.errors.BuildError, docker.errors.APIError) as e:
         pytest.fail(f"Failed to build dimmable light image: {e}")
 
     container = (
@@ -553,9 +581,12 @@ def dimmable_light_container(project_root: Path, docker_network) -> Generator[Do
 
 
 @pytest.fixture(scope="session")
-def on_off_switch_container(project_root: Path, docker_network) -> Generator[DockerContainer, None, None]:
+def on_off_switch_container(
+    project_root: Path, docker_network
+) -> Generator[DockerContainer, None, None]:
     """Start on/off switch Matter device container."""
     import docker
+
     client = docker.from_env()
 
     # Build the image
@@ -564,7 +595,7 @@ def on_off_switch_container(project_root: Path, docker_network) -> Generator[Doc
 
     print(f"\n[testcontainers] Building on/off switch image from {dockerfile_path}...")
     try:
-        image, logs = client.images.build(
+        _image, logs = client.images.build(
             path=str(dockerfile_path),
             tag=image_tag,
             buildargs={"BINARY": "on_off_switch"},
@@ -573,7 +604,7 @@ def on_off_switch_container(project_root: Path, docker_network) -> Generator[Doc
         for log in logs:
             if "stream" in log:
                 print(log["stream"].strip())
-    except Exception as e:
+    except (docker.errors.BuildError, docker.errors.APIError) as e:
         pytest.fail(f"Failed to build on/off switch image: {e}")
 
     container = (
@@ -697,8 +728,12 @@ def ha_config(ha_url: str, matter_server_url: str) -> dict[str, str]:
         pytest.fail("Failed to create long-lived access token")
 
     # Install Matter integration first (required for our integration)
-    print(f"[testcontainers] Installing Matter integration with server at {matter_server_url}...")
-    matter_entry_id = bootstrapper.install_matter_integration(access_token, matter_server_url)
+    print(
+        f"[testcontainers] Installing Matter integration with server at {matter_server_url}..."
+    )
+    matter_entry_id = bootstrapper.install_matter_integration(
+        access_token, matter_server_url
+    )
     if not matter_entry_id:
         pytest.fail("Failed to install Matter integration")
 
@@ -734,7 +769,9 @@ async def ws_client(ha_config: dict[str, str]) -> HAWebSocketClient:
 
     async with connect(ws_url) as ws:
         msg = json.loads(await ws.recv())
-        assert msg["type"] == "auth_required", f"Expected auth_required, got {msg['type']}"
+        assert msg["type"] == "auth_required", (
+            f"Expected auth_required, got {msg['type']}"
+        )
 
         await ws.send(json.dumps({"type": "auth", "access_token": ha_config["token"]}))
 

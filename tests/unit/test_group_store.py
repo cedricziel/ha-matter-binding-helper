@@ -6,9 +6,9 @@ Home Assistant or hardware.
 """
 
 import itertools
+from unittest.mock import MagicMock
 
 import pytest
-from unittest.mock import MagicMock
 
 from custom_components.matter_binding_helper.const import GROUP_KEY_SET_BASE
 from custom_components.matter_binding_helper.matter.group_store import (

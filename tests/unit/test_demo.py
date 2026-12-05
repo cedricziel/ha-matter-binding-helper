@@ -1,25 +1,26 @@
 """Unit tests for matter/demo.py."""
 
-import pytest
 from unittest.mock import MagicMock
 
+import pytest
+
+from custom_components.matter_binding_helper.matter.demo import (
+    _demo_acl_entries,
+    _demo_bindings,
+    add_demo_acl_entry,
+    add_demo_binding,
+    get_demo_acl,
+    get_demo_bindings,
+    get_demo_nodes,
+    is_demo_mode,
+    remove_demo_acl_entry,
+    remove_demo_binding,
+    set_demo_acl,
+    set_demo_bindings,
+)
 from custom_components.matter_binding_helper.matter.models import (
     ACLEntry,
     BindingEntry,
-)
-from custom_components.matter_binding_helper.matter.demo import (
-    is_demo_mode,
-    get_demo_nodes,
-    get_demo_bindings,
-    set_demo_bindings,
-    add_demo_binding,
-    remove_demo_binding,
-    get_demo_acl,
-    set_demo_acl,
-    add_demo_acl_entry,
-    remove_demo_acl_entry,
-    _demo_bindings,
-    _demo_acl_entries,
 )
 
 

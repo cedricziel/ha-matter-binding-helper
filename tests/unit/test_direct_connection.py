@@ -23,7 +23,9 @@ def _hass(data):
 def test_direct_client_returned_when_connected():
     conn = MagicMock()
     conn.client = "SENTINEL"
-    assert _get_direct_client(_hass({DOMAIN: {"e1": {"connection": conn}}})) == "SENTINEL"
+    assert (
+        _get_direct_client(_hass({DOMAIN: {"e1": {"connection": conn}}})) == "SENTINEL"
+    )
 
 
 def test_direct_client_none_when_not_ready():
@@ -41,7 +43,9 @@ def test_get_raw_matter_client_prefers_direct():
     conn = MagicMock()
     conn.client = "DIRECT"
     # A configured direct client wins without touching HA's Matter integration.
-    assert get_raw_matter_client(_hass({DOMAIN: {"e1": {"connection": conn}}})) == "DIRECT"
+    assert (
+        get_raw_matter_client(_hass({DOMAIN: {"e1": {"connection": conn}}})) == "DIRECT"
+    )
 
 
 class _FakeMatterClient:
@@ -70,7 +74,7 @@ def _fake_matter_server(monkeypatch):
     pkg.client = client_mod
     monkeypatch.setitem(sys.modules, "matter_server", pkg)
     monkeypatch.setitem(sys.modules, "matter_server.client", client_mod)
-    import custom_components.matter_binding_helper.matter.connection as connection
+    from custom_components.matter_binding_helper.matter import connection
 
     monkeypatch.setattr(connection, "async_get_clientsession", lambda hass: MagicMock())
     return connection

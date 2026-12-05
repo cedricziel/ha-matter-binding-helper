@@ -25,6 +25,7 @@ import pytest
 from .conftest import (
     DIMMABLE_LIGHT_NODE_ID,
     ON_OFF_SWITCH_NODE_ID,
+    HAWebSocketError,
 )
 
 # Matter ACL privilege levels
@@ -69,9 +70,7 @@ async def test_acl_has_admin_entry(ws_client):
 
     # Look for Administer privilege entry
     admin_entries = [e for e in entries if e.get("privilege") == PRIVILEGE_ADMINISTER]
-    assert len(admin_entries) > 0, (
-        f"No Administer ACL entry found. Entries: {entries}"
-    )
+    assert len(admin_entries) > 0, f"No Administer ACL entry found. Entries: {entries}"
 
 
 @pytest.mark.asyncio
@@ -135,7 +134,12 @@ async def test_acl_privilege_values_valid(ws_client):
     )
 
     entries = result.get("entries", [])
-    valid_privileges = {PRIVILEGE_VIEW, PRIVILEGE_OPERATE, PRIVILEGE_MANAGE, PRIVILEGE_ADMINISTER}
+    valid_privileges = {
+        PRIVILEGE_VIEW,
+        PRIVILEGE_OPERATE,
+        PRIVILEGE_MANAGE,
+        PRIVILEGE_ADMINISTER,
+    }
 
     for entry in entries:
         privilege = entry.get("privilege")
@@ -205,7 +209,9 @@ async def test_provision_acl_idempotent(ws_client):
             source_node_id=ON_OFF_SWITCH_NODE_ID,
             cluster_id=0x0008,  # Level Control cluster
         )
-        assert result.get("success"), f"Provision ACL (attempt {i+1}) failed: {result}"
+        assert result.get("success"), (
+            f"Provision ACL (attempt {i + 1}) failed: {result}"
+        )
 
     # Verify no duplicate entries
     acl_result = await ws_client.call(
@@ -294,7 +300,7 @@ async def test_provision_acl_for_existing_bindings(ws_client):
             cluster_id=0x0006,
             provision_acl=False,  # Don't auto-provision
         )
-    except Exception:
+    except HAWebSocketError:
         # Binding creation may fail in demo mode, that's OK for this test
         pass
 
@@ -338,7 +344,7 @@ async def test_create_binding_with_acl_provisioning(ws_client):
             assert "success" in result or "binding" in message.lower(), (
                 f"Unexpected response: {result}"
             )
-    except Exception as e:
+    except HAWebSocketError as e:
         # In demo mode, binding creation may fail - that's OK
         # The test is mainly verifying the API accepts the parameters
         assert "provision_acl" not in str(e).lower(), (
