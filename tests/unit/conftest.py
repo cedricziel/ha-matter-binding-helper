@@ -199,3 +199,13 @@ voluptuous.Required = lambda x: x
 voluptuous.Optional = lambda x, default=None: x
 voluptuous.Coerce = lambda x: x
 sys.modules["voluptuous"] = voluptuous
+
+# aiohttp ships with Home Assistant but isn't a test dependency; telemetry.py
+# imports it, so provide a minimal stand-in when it isn't installed.
+try:
+    import aiohttp  # noqa: F401
+except ImportError:
+    aiohttp_mock = _create_mock_module("aiohttp")
+    aiohttp_mock.ClientError = type("ClientError", (Exception,), {})
+    aiohttp_mock.ClientTimeout = MagicMock
+    sys.modules["aiohttp"] = aiohttp_mock

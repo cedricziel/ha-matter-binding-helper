@@ -8,6 +8,7 @@ import uuid
 from typing import Any
 
 import aiohttp
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import (
@@ -16,7 +17,6 @@ from .const import (
     ATTR_FEATURE_MAP,
     ATTR_GENERATED_COMMAND_LIST,
     CONF_TELEMETRY_ENABLED,
-    DEFAULT_TELEMETRY_ENABLED,
     DOMAIN,
     TELEMETRY_INITIAL_DELAY_MINUTES,
     TELEMETRY_URL,
@@ -381,10 +381,28 @@ async def send_telemetry(hass: HomeAssistant) -> bool:
 
 
 def is_telemetry_enabled(hass: HomeAssistant) -> bool:
-    """Check if telemetry is enabled in the config entry options."""
+    """Check if telemetry is enabled in the config entry options.
+
+    Only an explicit opt-in counts: an entry without a recorded choice (e.g.
+    created before the telemetry step existed) never reports.
+    """
     for entry in hass.config_entries.async_entries(DOMAIN):
-        return entry.options.get(CONF_TELEMETRY_ENABLED, DEFAULT_TELEMETRY_ENABLED)
-    return DEFAULT_TELEMETRY_ENABLED
+        return entry.options.get(CONF_TELEMETRY_ENABLED, False)
+    return False
+
+
+def async_ensure_telemetry_choice(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Record "disabled" for entries that never made a telemetry choice.
+
+    Without this the options form would show the setup form's default (on)
+    for such entries, and saving any option would silently opt them in.
+    Must run before the options update listener is registered, so the write
+    doesn't trigger a reload.
+    """
+    if CONF_TELEMETRY_ENABLED not in entry.options:
+        hass.config_entries.async_update_entry(
+            entry, options={**entry.options, CONF_TELEMETRY_ENABLED: False}
+        )
 
 
 async def schedule_initial_telemetry(hass: HomeAssistant) -> None:
