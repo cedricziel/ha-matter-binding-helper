@@ -16,9 +16,11 @@ from homeassistant.config_entries import (
 
 from .const import (
     CONF_DEMO_MODE,
+    CONF_GROUP_ENTITIES,
     CONF_MATTER_SERVER_URL,
     CONF_TELEMETRY_ENABLED,
     DEFAULT_DEMO_MODE,
+    DEFAULT_GROUP_ENTITIES,
     DEFAULT_MATTER_SERVER_URL,
     DEFAULT_TELEMETRY_ENABLED,
     DOMAIN,
@@ -103,6 +105,13 @@ class MatterBindingHelperOptionsFlow(OptionsFlowWithConfigEntry):
                         CONF_TELEMETRY_ENABLED,
                         default=self.options.get(
                             CONF_TELEMETRY_ENABLED, DEFAULT_TELEMETRY_ENABLED
+                        ),
+                    ): bool,
+                    # Expose each Matter group as a light/switch entity (#397).
+                    vol.Optional(
+                        CONF_GROUP_ENTITIES,
+                        default=self.options.get(
+                            CONF_GROUP_ENTITIES, DEFAULT_GROUP_ENTITIES
                         ),
                     ): bool,
                     vol.Optional(

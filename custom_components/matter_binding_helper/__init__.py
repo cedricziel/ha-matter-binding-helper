@@ -31,7 +31,9 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+# Light/switch host the per-group entities (#397); they are always forwarded and
+# create nothing (and clean up leftovers) when the group-entities option is off.
+PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.LIGHT, Platform.SWITCH]
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -101,7 +103,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Listen for options updates
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
-    # Set up platforms (sensors)
+    # Set up platforms (sensors, group lights/switches)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
