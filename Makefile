@@ -1,22 +1,36 @@
-.PHONY: help start stop restart logs frontend-build frontend-watch clean devices-start devices-stop devices-logs devices-reset devices-build survey-install survey-deploy survey-serve venv lint format test test-integration
+.PHONY: help venv-ha start stop restart logs frontend-build frontend-watch clean devices-start devices-stop devices-logs devices-reset devices-build survey-install survey-deploy survey-serve venv lint format test test-integration
 
 # Python virtual environment
 VENV := .venv
 PYTHON := $(VENV)/bin/python
 PIP := $(VENV)/bin/pip
 RUFF := $(VENV)/bin/ruff
+# Interpreter used to create the lint/test venv (override: make venv BASE_PYTHON=python3.12)
+BASE_PYTHON ?= python3
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 # Python virtual environment
 $(VENV)/bin/activate: requirements_dev.txt requirements-test.txt requirements-lint.txt
-	python3 -m venv $(VENV)
+	$(BASE_PYTHON) -m venv $(VENV)
 	$(PIP) install --upgrade pip
 	$(PIP) install -r requirements_dev.txt
 	touch $(VENV)/bin/activate
 
-venv: $(VENV)/bin/activate ## Create Python virtual environment
+venv: $(VENV)/bin/activate ## Create lint + test env (requirements_dev.txt, no Home Assistant)
+
+# Optional superset of `venv` that also installs Home Assistant itself
+# (requirements.txt) for IDE completion / type checking against HA. HA requires
+# Python >= 3.14.2, which is why the lint/test env (and CI) does not include it.
+HA_PYTHON ?= python3.14
+venv-ha: ## Create full dev env incl. Home Assistant (Python >= 3.14.2; override HA_PYTHON=...)
+	$(HA_PYTHON) -c 'import sys; sys.exit(0 if sys.version_info >= (3, 14, 2) else "Home Assistant needs Python >= 3.14.2; set HA_PYTHON")'
+	rm -rf $(VENV)
+	$(HA_PYTHON) -m venv $(VENV)
+	$(PIP) install --upgrade pip
+	$(PIP) install -r requirements_dev.txt -r requirements.txt
+	touch $(VENV)/bin/activate
 
 # Docker commands
 start: frontend-build ## Start Home Assistant development server
