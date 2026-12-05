@@ -11,6 +11,9 @@ DEFAULT_TELEMETRY_ENABLED = True  # Opt-out model: enabled by default
 # of using Home Assistant's Matter integration client (issue #61). Empty = use HA.
 CONF_MATTER_SERVER_URL = "matter_server_url"
 DEFAULT_MATTER_SERVER_URL = ""
+# Expose each managed Matter group as a light/switch entity (issue #397).
+CONF_GROUP_ENTITIES = "group_entities"
+DEFAULT_GROUP_ENTITIES = True
 
 # Telemetry settings
 TELEMETRY_URL = "https://matter-survey.org/api/submit"

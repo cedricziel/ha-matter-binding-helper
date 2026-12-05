@@ -82,6 +82,8 @@ class MockPlatform:
     """Mock Platform enum."""
 
     SENSOR = "sensor"
+    LIGHT = "light"
+    SWITCH = "switch"
 
 
 # Set up mock attributes
