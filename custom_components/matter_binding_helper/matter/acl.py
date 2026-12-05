@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
@@ -34,6 +35,7 @@ from .utils import (
     get_user_friendly_error,
     parse_error_type,
 )
+from .wire import unwrap_attr
 
 if TYPE_CHECKING:
     from matter_server.client import MatterClient
@@ -196,9 +198,12 @@ async def get_acl(hass: HomeAssistant, node_id: int) -> list[ACLEntry]:
                 attribute_path,
             )
 
-            result = await client.read_attribute(
-                node_id=node_id,
-                attribute_path=attribute_path,
+            result = unwrap_attr(
+                await client.read_attribute(
+                    node_id=node_id,
+                    attribute_path=attribute_path,
+                ),
+                attribute_path,
             )
 
             _LOGGER.debug(
@@ -914,7 +919,7 @@ def acl_entry_matches_removal(
     cluster_id: int | None = None,
     wildcard_cluster_only: bool = False,
 ) -> bool:
-    """Return True if ``remove_acl_entry`` should drop ``entry``.
+    """Return True if ``remove_acl_entry`` should narrow ``entry``.
 
     Only CASE entries granting ``source_node_id`` are candidates; Group-auth
     entries whose subject happens to equal the node ID are left alone. With
@@ -941,6 +946,44 @@ def acl_entry_matches_removal(
     return False
 
 
+def narrow_acl_entry(
+    entry: ACLEntry,
+    source_node_id: int,
+    target_endpoint_id: int | None = None,
+    cluster_id: int | None = None,
+    wildcard_cluster_only: bool = False,
+) -> list[ACLEntry]:
+    """Revoke only ``source_node_id``'s matching access from ``entry``.
+
+    Returns the entries that replace ``entry``: unchanged when it doesn't match;
+    otherwise the other subjects keep every target and ``source_node_id`` keeps
+    the targets that didn't match. An entry left without subjects or targets is
+    dropped, so a sole-subject, sole-target entry disappears as before.
+    """
+    if not acl_entry_matches_removal(
+        entry, source_node_id, target_endpoint_id, cluster_id, wildcard_cluster_only
+    ):
+        return [entry]
+    if not entry.targets:
+        return []  # whole-node grant held by source_node_id alone
+
+    def _matches(target: ACLTarget) -> bool:
+        if target_endpoint_id is not None and target.endpoint != target_endpoint_id:
+            return False
+        if wildcard_cluster_only:
+            return target.cluster is None
+        return cluster_id is None or target.cluster == cluster_id
+
+    others = [s for s in entry.subjects if s != source_node_id]
+    unmatched = [t for t in entry.targets if not _matches(t)]
+    narrowed: list[ACLEntry] = []
+    if others:
+        narrowed.append(replace(entry, subjects=others))
+    if unmatched:
+        narrowed.append(replace(entry, subjects=[source_node_id], targets=unmatched))
+    return narrowed
+
+
 async def remove_acl_entry(
     hass: HomeAssistant,
     node_id: int,
@@ -948,6 +991,7 @@ async def remove_acl_entry(
     target_endpoint_id: int | None = None,
     cluster_id: int | None = None,
     wildcard_cluster_only: bool = False,
+    still_required: list[tuple[int | None, int | None]] | None = None,
 ) -> ACLProvisioningResult:
     """Remove an ACL entry from a device.
 
@@ -963,6 +1007,9 @@ async def remove_acl_entry(
         wildcard_cluster_only: Only remove targets that grant *any* cluster
             (``cluster`` unset), i.e. the entry a wildcard binding provisioned,
             leaving cluster-specific grants for other bindings in place.
+        still_required: ``(endpoint, cluster)`` pairs ``source_node_id`` must
+            keep access to (its other bindings to this node). If the removal
+            would revoke any of them, the ACL is left unchanged.
 
     Returns:
         ACLProvisioningResult indicating success/failure
@@ -982,7 +1029,7 @@ async def remove_acl_entry(
                 admin_entries.append(entry)
                 continue
 
-            should_remove = acl_entry_matches_removal(
+            narrowed = narrow_acl_entry(
                 entry,
                 source_node_id,
                 target_endpoint_id,
@@ -990,10 +1037,9 @@ async def remove_acl_entry(
                 wildcard_cluster_only=wildcard_cluster_only,
             )
 
-            if should_remove:
+            if narrowed != [entry]:
                 removed_count += 1
-            else:
-                kept_entries.append(entry)
+            kept_entries.extend(narrowed)
 
         if removed_count == 0:
             return ACLProvisioningResult(
@@ -1001,6 +1047,25 @@ async def remove_acl_entry(
                 message="No matching ACL entry found to remove",
                 acl_entries_count=len(current_entries),
             )
+
+        # Never revoke access another binding of the source still relies on.
+        for endpoint, cluster in still_required or []:
+            if acl_entry_exists(
+                current_entries, source_node_id, endpoint, cluster
+            ) and not acl_entry_exists(kept_entries, source_node_id, endpoint, cluster):
+                _LOGGER.info(
+                    "remove_acl_entry: keeping ACL on node %s for source %s; "
+                    "still required for ep %s %s",
+                    node_id,
+                    source_node_id,
+                    endpoint,
+                    format_cluster(cluster),
+                )
+                return ACLProvisioningResult(
+                    success=True,
+                    message="ACL entry still required by another binding",
+                    acl_entries_count=len(current_entries),
+                )
 
         # Build ACL list with admin first, then kept entries
         acl_list: list[dict[str, Any]] = []
@@ -1012,7 +1077,7 @@ async def remove_acl_entry(
             acl_list.append(acl_entry_to_dict(entry))
 
         _LOGGER.info(
-            "remove_acl_entry: Removing %d ACL entries from node %s for source %s",
+            "remove_acl_entry: Narrowing %d ACL entries on node %s for source %s",
             removed_count,
             node_id,
             source_node_id,

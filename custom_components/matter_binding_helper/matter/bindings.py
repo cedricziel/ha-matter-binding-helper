@@ -749,6 +749,40 @@ def _clusters_to_clean(
     return seen
 
 
+def _still_bound_targets(
+    client: Any,
+    source_node_id: int,
+    source_endpoint_id: int,
+    remaining: list[BindingEntry],
+    target_node_id: int,
+) -> list[tuple[int | None, int | None]]:
+    """``(endpoint, cluster)`` pairs on ``target_node_id`` the source still binds.
+
+    ``remaining`` are the source endpoint's bindings after the delete; the
+    source node's other endpoints come from the node cache (no device reads).
+    """
+    others: list[BindingEntry] = list(remaining)
+    try:
+        nodes = list(client.get_nodes())
+    except Exception:  # noqa: BLE001 - cache is best effort
+        nodes = []
+    for node in nodes:
+        endpoints = getattr(node, "endpoints", None)
+        if node.node_id != source_node_id or not isinstance(endpoints, dict):
+            continue
+        for endpoint_id in endpoints:
+            if endpoint_id != source_endpoint_id:
+                others.extend(
+                    _get_bindings_from_node_cache(client, source_node_id, endpoint_id)
+                    or []
+                )
+    return [
+        (b.target_endpoint_id, b.cluster_id)
+        for b in others
+        if b.target_node_id == target_node_id
+    ]
+
+
 async def delete_binding(
     hass: HomeAssistant,
     source_node_id: int,
@@ -906,6 +940,14 @@ async def delete_binding(
             # Clean up the grant of every deleted binding's cluster. A wildcard
             # binding (cluster None) provisioned an any-cluster grant; remove
             # only that one, never other bindings' cluster-specific grants.
+            # Grants the source's remaining bindings still rely on are kept.
+            still_required = _still_bound_targets(
+                client,
+                source_node_id,
+                source_endpoint_id,
+                filtered_bindings,
+                target_node_id,
+            )
             for acl_cluster_id in _clusters_to_clean(cluster_id, deleted_bindings):
                 _LOGGER.info(
                     "delete_binding: Removing ACL (%s) from target node %s "
@@ -921,6 +963,7 @@ async def delete_binding(
                     target_endpoint_id=target_endpoint_id,
                     cluster_id=acl_cluster_id,
                     wildcard_cluster_only=acl_cluster_id is None,
+                    still_required=still_required,
                 )
                 if not acl_result.success:
                     _LOGGER.warning(
