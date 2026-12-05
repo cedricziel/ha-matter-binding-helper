@@ -177,3 +177,23 @@ def test_other_fabrics_group_entry_does_not_count_as_ours():
 
     assert not _acl_contains_group_entries([foreign], wanted, fabric_index=1)
     assert _acl_contains_group_entries([foreign, ours], wanted, fabric_index=1)
+
+
+@pytest.mark.asyncio
+async def test_fallback_sends_mandatory_nullable_acl_fields_as_null():
+    """rs-matter behind matterjs-server 1.6 answers 0x80 (INVALID_ACTION) when
+    the admin entry omits ``targets`` or a target omits ``deviceType``."""
+    fake = FakeMatterClient(backend="matterjs", self_acl_filter=True)
+    group_entry = build_group_acl_entry(
+        group_id=1, cluster_id=CLUSTER_ON_OFF, target_endpoint_id=1
+    )
+
+    result = await write_acl(
+        _hass(fake), node_id=1, acl_entries=[ADMIN_ENTRY, group_entry]
+    )
+
+    assert result.success, result.message
+    _, payload = fake.acl_attribute_writes[0]
+    admin, group = payload
+    assert "targets" in admin and admin["targets"] is None
+    assert group["targets"] == [{"cluster": 6, "endpoint": 1, "deviceType": None}]

@@ -28,10 +28,44 @@ RESOURCE_EXHAUSTED = 0x89  # 137
 NOT_FOUND = 0x8B  # 139
 INVALID_COMMAND = 0x85  # 133
 UNSUPPORTED_ACCESS = 0x7E  # 126
+INVALID_ACTION = 0x80  # 128
 
 GROUP_KEY_MAP_PATH = "0/63/0"
 ACL_PATH = "0/31/0"
 GROUP_TABLE_PATH = "0/63/1"
+
+
+def _write_status(attribute_path: str, status: int) -> list[dict[str, Any]]:
+    """A write_attribute answer in the shape the matter-server client returns."""
+    endpoint, cluster, attribute = (int(p) for p in attribute_path.split("/"))
+    return [
+        {
+            "Path": {
+                "EndpointId": endpoint,
+                "ClusterId": cluster,
+                "AttributeId": attribute,
+            },
+            "Status": status,
+        }
+    ]
+
+
+def _has_any(struct: dict[str, Any], name: str, tag: str) -> bool:
+    return name in struct or tag in struct
+
+
+def _has_acl_mandatory_fields(entry: dict[str, Any]) -> bool:
+    """AccessControlEntryStruct subjects/targets and every target's
+    cluster/endpoint/deviceType are mandatory (nullable, not optional)."""
+    if not (_has_any(entry, "subjects", "3") and _has_any(entry, "targets", "4")):
+        return False
+    targets = entry.get("targets", entry.get("4")) or []
+    return all(
+        _has_any(t, "cluster", "0")
+        and _has_any(t, "endpoint", "1")
+        and _has_any(t, "deviceType", "2")
+        for t in targets
+    )
 
 
 class FakeStatusError(Exception):
@@ -141,17 +175,27 @@ class FakeMatterClient:
 
     async def write_attribute(self, node_id: int, attribute_path: str, value: Any):
         if attribute_path == ACL_PATH:
-            self._write_acl_attribute(node_id, value)
-            return
+            return self._write_acl_attribute(node_id, value)
         self.attrs[(node_id, attribute_path)] = value
+        return _write_status(attribute_path, 0)
 
-    def _write_acl_attribute(self, node_id: int, value: list[dict[str, Any]]) -> None:
+    def _write_acl_attribute(
+        self, node_id: int, value: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
         """Generic write of the fabric-scoped ACL list (camelCase or TLV tags).
 
         Like a device, an entry must carry the accessing fabric's index; the
         written list replaces this fabric's ACL. No self-ACL filter applies here.
+
+        Like rs-matter behind matterjs-server 1.6 (seen in e2e), an entry or
+        target that omits a mandatory *nullable* field (entry ``subjects`` /
+        ``targets``, target ``cluster`` / ``endpoint`` / ``deviceType``) does not
+        decode: the write answers INVALID_ACTION (0x80) and nothing is stored.
+        Those fields must be sent, as null when empty.
         """
         self.acl_attribute_writes.append((node_id, value))
+        if not all(_has_acl_mandatory_fields(raw) for raw in value):
+            return _write_status(ACL_PATH, INVALID_ACTION)
         entries = []
         for raw in value:
             fabric = raw.get("fabricIndex", raw.get("254"))
@@ -180,6 +224,7 @@ class FakeMatterClient:
                 }
             )
         self.acl[node_id] = entries
+        return _write_status(ACL_PATH, 0)
 
     def group_key_map(self, node_id: int) -> list[tuple[int, int]]:
         """The node's GroupKeyMap as (groupId, groupKeySetID) pairs."""

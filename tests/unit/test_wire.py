@@ -211,3 +211,43 @@ def test_encode_struct_encodes_nested_struct_lists_in_the_same_key_style():
         "4": [{"0": 6, "1": 1}],
         "254": 1,
     }
+
+
+def test_encode_struct_keeps_mandatory_nullable_fields_as_null():
+    tag_map = {"privilege": 1, "authMode": 2, "subjects": 3, "targets": 4}
+    nested = {"targets": {"cluster": 0, "endpoint": 1, "deviceType": 2}}
+    nullable = frozenset({"subjects", "targets", "cluster", "endpoint", "deviceType"})
+    admin = {"privilege": 5, "authMode": 2, "subjects": [112233], "targets": None}
+    group = {
+        "privilege": 3,
+        "authMode": 3,
+        "subjects": [1],
+        "targets": [{"cluster": 6, "endpoint": None, "deviceType": None}],
+    }
+
+    assert encode_struct(admin, tag_map, 1, False, nested, nullable) == {
+        "privilege": 5,
+        "authMode": 2,
+        "subjects": [112233],
+        "targets": None,
+        "fabricIndex": 1,
+    }
+    assert encode_struct(group, tag_map, 1, True, nested, nullable) == {
+        "1": 3,
+        "2": 3,
+        "3": [1],
+        "4": [{"0": 6, "1": None, "2": None}],
+        "254": 1,
+    }
+
+
+def test_write_failure_statuses_reports_non_zero_statuses():
+    from custom_components.matter_binding_helper.matter.wire import (
+        write_failure_statuses,
+    )
+
+    ok = [{"Path": {"EndpointId": 0}, "Status": 0}]
+    bad = [{"Path": {"EndpointId": 0}, "Status": 128}, {"status": 0}]
+    assert write_failure_statuses(ok) == []
+    assert write_failure_statuses(bad) == [128]
+    assert write_failure_statuses(None) == []
