@@ -690,6 +690,21 @@ async def create_binding(
                     "camelCase and tag-key writes",
                     source_node_id,
                 )
+                return BindingVerificationResult(
+                    success=False,
+                    verified=False,
+                    message=get_user_friendly_error(
+                        OperationErrorType.DEVICE_REJECTED,
+                        Exception("binding not persisted"),
+                    ),
+                    bindings_found=len(current_bindings),
+                    error_type=OperationErrorType.DEVICE_REJECTED,
+                )
+
+        # Provisioning failures don't fail the create: the binding is already
+        # on the device, and reporting failure would invite retries against a
+        # binding that exists. They are returned as an explicit warning instead.
+        warning: str | None = None
 
         # Provision ACL on target device if requested (for unicast bindings)
         acl_result = None
@@ -717,6 +732,10 @@ async def create_binding(
                     "(binding was still created)",
                     acl_result.message,
                 )
+                warning = (
+                    "Binding created, but ACL provisioning on the target failed: "
+                    f"{acl_result.message} Use Repair ACL to retry."
+                )
             else:
                 _LOGGER.info("create_binding: ACL provisioned successfully")
 
@@ -739,6 +758,10 @@ async def create_binding(
                     "(binding was still created)",
                     group_result.message,
                 )
+                warning = (
+                    "Binding created, but group provisioning failed: "
+                    f"{group_result.message}"
+                )
             else:
                 _LOGGER.info("create_binding: group binding provisioned successfully")
 
@@ -760,6 +783,7 @@ async def create_binding(
                     verified=False,
                     message=f"Binding written but verification failed: {verification.message}",
                     bindings_found=verification.bindings_found,
+                    warning=warning,
                 )
 
             # Check if our new binding is present
@@ -778,6 +802,7 @@ async def create_binding(
                     verified=True,
                     message="Binding created and verified on device",
                     bindings_found=len(read_bindings),
+                    warning=warning,
                 )
             else:
                 _LOGGER.warning(
@@ -792,6 +817,7 @@ async def create_binding(
                     ),
                     bindings_found=len(read_bindings),
                     error_type=OperationErrorType.DEVICE_REJECTED,
+                    warning=warning,
                 )
 
         return BindingVerificationResult(
@@ -803,6 +829,7 @@ async def create_binding(
                 else "Binding written (verification skipped)"
             ),
             bindings_found=len(targets),
+            warning=warning,
         )
 
     except Exception as err:
@@ -1020,7 +1047,7 @@ async def delete_binding(
         async def _read_bindings() -> list[BindingEntry]:
             return await get_bindings(hass, source_node_id, source_endpoint_id)
 
-        await write_fabric_scoped_list(
+        persisted, _ = await write_fabric_scoped_list(
             client,
             source_node_id,
             attribute_path,
@@ -1029,6 +1056,22 @@ async def delete_binding(
             lambda read_back: len(read_back) == len(filtered_bindings),
             read_entries=_read_bindings,
         )
+        if not persisted:
+            # Don't touch ACLs/groups: the binding may still be active.
+            _LOGGER.warning(
+                "delete_binding: binding removal did not persist on node %s",
+                source_node_id,
+            )
+            return BindingVerificationResult(
+                success=False,
+                verified=False,
+                message=get_user_friendly_error(
+                    OperationErrorType.DEVICE_REJECTED,
+                    Exception("binding still present"),
+                ),
+                bindings_found=len(current_bindings),
+                error_type=OperationErrorType.DEVICE_REJECTED,
+            )
 
         # Remove ACL entry from target device if requested (for unicast bindings)
         if (

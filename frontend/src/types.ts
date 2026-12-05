@@ -150,6 +150,8 @@ export interface BindingVerificationResponse {
   message: string;
   bindings_found: number;
   error_type: OperationErrorType;
+  // Set when the binding was written but ACL/group provisioning failed.
+  warning?: string | null;
 }
 
 // ACL (Access Control List) types

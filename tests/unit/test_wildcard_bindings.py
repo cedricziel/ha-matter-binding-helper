@@ -70,13 +70,17 @@ def test_cluster_grant_does_not_satisfy_wildcard_binding():
 async def test_wildcard_removal_keeps_cluster_specific_grants():
     current = [ADMIN_ENTRY, _entry(ON_OFF), _entry(None)]
     write = AsyncMock(return_value=ACLProvisioningResult(success=True, message="ok"))
+    # Second read is the read-after-write check: the any-cluster grant is gone.
+    get_acl = AsyncMock(side_effect=[current, [ADMIN_ENTRY, _entry(ON_OFF)]])
     with (
-        patch.object(acl, "get_acl", AsyncMock(return_value=current)),
+        patch.object(acl, "get_acl", get_acl),
         patch.object(acl, "write_acl", write),
     ):
-        await remove_acl_entry(
+        result = await remove_acl_entry(
             MagicMock(), 2, 10, target_endpoint_id=1, wildcard_cluster_only=True
         )
+
+    assert result.success, result.message
 
     written = write.call_args.args[2]
     kept = [t["cluster"] for e in written[1:] for t in e["targets"]]
