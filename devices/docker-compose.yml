@@ -4,7 +4,7 @@
 # into a Matter fabric and used for testing bindings and ACLs.
 #
 # Usage:
-#   docker compose up -d              # Start dimmable light
+#   docker compose up -d              # Start dimmable light + on/off switch
 #   docker compose logs -f            # View logs (includes QR code)
 #   docker compose down               # Stop devices
 #
@@ -13,7 +13,10 @@
 
 services:
   dimmable-light:
-    build: ./rust-device
+    build:
+      context: ./rust-device
+      args:
+        BINARY: dimmable_light
     container_name: matter-dimmable-light
     environment:
       - MATTER_DISCRIMINATOR=3840
@@ -28,8 +31,28 @@ services:
     network_mode: host
     restart: unless-stopped
 
+  on-off-switch:
+    build:
+      context: ./rust-device
+      args:
+        BINARY: on_off_switch
+    container_name: matter-on-off-switch
+    environment:
+      - MATTER_DISCRIMINATOR=3841
+      - MATTER_PASSCODE=20202022
+      - MATTER_PORT=5541
+      - MATTER_DEVICE_NAME=Test On/Off Switch
+      - MATTER_PERSIST_PATH=/data/matter.bin
+      - RUST_LOG=info
+    volumes:
+      - on-off-switch-data:/data
+    # Host networking required for mDNS discovery
+    network_mode: host
+    restart: unless-stopped
+
   # Additional devices can be added here with different discriminators/ports
   # Example: dimmer-switch, room-thermostat, etc.
 
 volumes:
   dimmable-light-data:
+  on-off-switch-data:

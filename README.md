@@ -140,7 +140,8 @@ ha-matter-binding-helper/
 │       ├── manifest.json        # Integration manifest
 │       ├── const.py             # Constants
 │       ├── api.py               # WebSocket API
-│       ├── matter_client.py     # Matter server client
+│       ├── matter_client.py     # Re-export facade for matter/
+│       ├── matter/              # Matter operations (nodes, bindings, ACL, groups, ...)
 │       ├── config_flow.py       # Configuration flow
 │       ├── frontend/            # Built frontend assets
 │       └── translations/        # Localization files
