@@ -7,6 +7,13 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      # pytest and its plugins must move together or the dev requirements stop
+      # resolving (plugins pin/cap the pytest version they support).
+      pytest:
+        patterns:
+          - "pytest"
+          - "pytest-*"
 
   - package-ecosystem: "npm"
     directory: "/frontend"
