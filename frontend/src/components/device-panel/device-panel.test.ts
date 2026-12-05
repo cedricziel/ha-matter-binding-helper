@@ -267,6 +267,57 @@ describe("DevicePanel", () => {
     });
   });
 
+  describe("binding ACL permission check", () => {
+    type CheckFn = (b: Binding) => { hasPermission: boolean };
+    const check = (el: DevicePanel, b: Binding) =>
+      (el as unknown as { _checkBindingACL: CheckFn })._checkBindingACL(b).hasPermission;
+
+    const caseEntry = (targets: ACLEntry["targets"], subjects: number[] = []): ACLEntry => ({
+      ...mockAclEntry,
+      subjects,
+      targets,
+    });
+
+    async function panelWith(acls: ACLEntry[]): Promise<DevicePanel> {
+      return fixture<DevicePanel>(html`
+        <matter-device-panel
+          .node=${mockNode}
+          .selectedEndpoint=${mockNode.endpoints[0]}
+          .targetACLCache=${new Map([[2, acls]])}
+        ></matter-device-panel>
+      `);
+    }
+
+    it("does not accept a grant scoped to another cluster", async () => {
+      // Empty subjects = all CASE nodes, but only Level Control (8) is covered.
+      element = await panelWith([
+        caseEntry([{ cluster: 8, endpoint: 1, device_type: null }]),
+      ]);
+      expect(check(element, mockBinding)).toBe(false);
+    });
+
+    it("accepts a grant covering the binding's cluster or any cluster", async () => {
+      element = await panelWith([
+        caseEntry([{ cluster: 6, endpoint: 1, device_type: null }], [1]),
+      ]);
+      expect(check(element, mockBinding)).toBe(true);
+
+      element.remove();
+      element = await panelWith([
+        caseEntry([{ cluster: null, endpoint: null, device_type: null }]),
+      ]);
+      expect(check(element, mockBinding)).toBe(true);
+    });
+
+    it("requires an any-cluster grant for a wildcard binding", async () => {
+      const wildcard = { ...mockBinding, cluster_id: null };
+      element = await panelWith([
+        caseEntry([{ cluster: 6, endpoint: 1, device_type: null }], [1]),
+      ]);
+      expect(check(element, wildcard)).toBe(false);
+    });
+  });
+
   describe("events", () => {
     it("dispatches endpoint-selected when endpoint selector emits event", async () => {
       element = await fixture<DevicePanel>(html`

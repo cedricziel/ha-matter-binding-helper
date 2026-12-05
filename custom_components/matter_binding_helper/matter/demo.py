@@ -313,11 +313,12 @@ def remove_demo_acl_entry(node_id: int, source_node_id: int | None = None) -> bo
 
     original_count = len(_demo_acl_entries[node_id])
 
-    # Filter out entries that have source_node_id in their subjects
+    # Filter out CASE entries that have source_node_id in their subjects.
+    # Group-auth entries list group IDs as subjects, not node IDs.
     _demo_acl_entries[node_id] = [
         entry
         for entry in _demo_acl_entries[node_id]
-        if source_node_id not in entry.subjects
+        if entry.auth_mode != ACL_AUTH_MODE_CASE or source_node_id not in entry.subjects
     ]
 
     return len(_demo_acl_entries[node_id]) < original_count
