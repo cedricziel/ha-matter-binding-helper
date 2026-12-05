@@ -679,3 +679,20 @@ class TestCreateAutomation:
         assert success is False
         assert path.read_text() == original
         hass.services.async_call.assert_not_awaited()
+
+
+def test_manifest_declares_automation_after_dependency():
+    """create_automation reloads the automation integration; order setup after it."""
+    import json
+    from pathlib import Path
+
+    manifest = json.loads(
+        (
+            Path(__file__).parents[2]
+            / "custom_components"
+            / "matter_binding_helper"
+            / "manifest.json"
+        ).read_text()
+    )
+    assert "automation" in manifest.get("after_dependencies", [])
+    assert "automation" not in manifest["dependencies"]

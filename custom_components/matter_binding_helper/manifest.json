@@ -1,6 +1,9 @@
 {
   "domain": "matter_binding_helper",
   "name": "Matter Binding Helper",
+  "after_dependencies": [
+    "automation"
+  ],
   "codeowners": [
     "@cedricziel"
   ],
