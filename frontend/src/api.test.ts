@@ -8,6 +8,7 @@ import {
   removeACL,
   provisionACLForBindings,
   createBinding,
+  deleteBinding,
   cleanupGroupKeys,
 } from "./api";
 import type { HomeAssistant } from "./types";
@@ -249,5 +250,43 @@ describe("cleanupGroupKeys", () => {
       type: "matter_binding_helper/cleanup_group_keys",
       node_id: 7,
     });
+  });
+});
+
+describe("deleteBinding", () => {
+  it("sends the binding's cluster_id so siblings are not deleted", async () => {
+    const mockHass = createMockHass();
+    mockHass.callWS.mockResolvedValue({ success: true, verified: true, message: "ok" });
+
+    await deleteBinding(mockHass as unknown as HomeAssistant, 4, 1, 1, 1, undefined, 0x0006);
+
+    expect(mockHass.callWS).toHaveBeenCalledWith({
+      type: "matter_binding_helper/delete_binding",
+      source_node_id: 4,
+      source_endpoint_id: 1,
+      target_node_id: 1,
+      target_endpoint_id: 1,
+      cluster_id: 0x0006,
+      verify: true,
+    });
+  });
+
+  it("sends an explicit null cluster_id for a wildcard binding", async () => {
+    const mockHass = createMockHass();
+    mockHass.callWS.mockResolvedValue({ success: true, verified: true, message: "ok" });
+
+    await deleteBinding(mockHass as unknown as HomeAssistant, 4, 1, 1, 1, undefined, null);
+
+    const payload = mockHass.callWS.mock.calls[0][0];
+    expect(payload).toHaveProperty("cluster_id", null);
+  });
+
+  it("omits cluster_id when not given (legacy match-any)", async () => {
+    const mockHass = createMockHass();
+    mockHass.callWS.mockResolvedValue({ success: true, verified: true, message: "ok" });
+
+    await deleteBinding(mockHass as unknown as HomeAssistant, 4, 1, 1, 1);
+
+    expect(mockHass.callWS.mock.calls[0][0]).not.toHaveProperty("cluster_id");
   });
 });

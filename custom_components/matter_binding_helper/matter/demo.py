@@ -218,6 +218,7 @@ def remove_demo_binding(
     target_endpoint_id: int | None,
     target_group_id: int | None,
     cluster_id: int | None,
+    exact_cluster: bool = False,
 ) -> bool:
     """Remove all matching bindings from demo storage.
 
@@ -237,7 +238,12 @@ def remove_demo_binding(
         b
         for b in _demo_bindings[key]
         if not _binding_matches_for_delete(
-            b, target_node_id, target_endpoint_id, target_group_id, cluster_id
+            b,
+            target_node_id,
+            target_endpoint_id,
+            target_group_id,
+            cluster_id,
+            exact_cluster,
         )
     ]
 
@@ -250,6 +256,7 @@ def _binding_matches_for_delete(
     target_endpoint_id: int | None,
     target_group_id: int | None,
     cluster_id: int | None,
+    exact_cluster: bool = False,
 ) -> bool:
     """Check if a binding matches the delete criteria.
 
@@ -257,7 +264,8 @@ def _binding_matches_for_delete(
     - If target_node_id is provided, it must match
     - If target_endpoint_id is provided, it must match
     - target_group_id is always compared (None == None is a match)
-    - If cluster_id is provided, it must match
+    - If cluster_id is provided, it must match; with exact_cluster a None
+      cluster_id matches only a wildcard binding
     """
     # Match target_node_id if provided
     if target_node_id is not None and binding.target_node_id != target_node_id:
@@ -275,6 +283,8 @@ def _binding_matches_for_delete(
         return False
 
     # Match cluster_id if provided
+    if exact_cluster:
+        return binding.cluster_id == cluster_id
     return cluster_id is None or binding.cluster_id == cluster_id
 
 

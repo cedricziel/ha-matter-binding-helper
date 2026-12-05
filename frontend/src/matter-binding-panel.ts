@@ -572,7 +572,8 @@ export class MatterBindingPanel extends LitElement {
         binding.endpoint_id,
         binding.target_node_id ?? undefined,
         binding.target_endpoint_id ?? undefined,
-        binding.target_group_id ?? undefined
+        binding.target_group_id ?? undefined,
+        binding.cluster_id
       );
       this._lastVerificationResult = {
         success: result.success,
@@ -1514,7 +1515,8 @@ export class MatterBindingPanel extends LitElement {
         binding.endpoint_id,
         binding.target_node_id ?? undefined,
         binding.target_endpoint_id ?? undefined,
-        binding.target_group_id ?? undefined
+        binding.target_group_id ?? undefined,
+        binding.cluster_id
       );
 
       if (!result.success) {

@@ -177,6 +177,58 @@ async def test_binding_removed_after_delete(ws_client):
 
 
 @pytest.mark.asyncio
+async def test_delete_with_cluster_keeps_sibling_binding(ws_client):
+    """Deleting the On/Off binding must not remove a LevelControl sibling.
+
+    A dimmer binds both clusters to the same light endpoint; an explicit
+    cluster_id selects only that binding.
+    """
+    level_control = 0x0008
+    target = {
+        "source_node_id": ON_OFF_SWITCH_NODE_ID,
+        "source_endpoint_id": 1,
+        "target_node_id": DIMMABLE_LIGHT_NODE_ID,
+        "target_endpoint_id": 1,
+    }
+    for cluster in (CLUSTER_ON_OFF, level_control):
+        await ws_client.call(
+            "matter_binding_helper/create_binding",
+            cluster_id=cluster,
+            verify=False,
+            **target,
+        )
+
+    await ws_client.call(
+        "matter_binding_helper/delete_binding",
+        cluster_id=CLUSTER_ON_OFF,
+        verify=False,
+        **target,
+    )
+
+    result = await ws_client.call(
+        "matter_binding_helper/list_bindings",
+        node_id=ON_OFF_SWITCH_NODE_ID,
+        endpoint_id=1,
+    )
+    clusters = [
+        b.get("cluster_id")
+        for b in result.get("bindings", [])
+        if b.get("target_node_id") == DIMMABLE_LIGHT_NODE_ID
+        and b.get("target_endpoint_id") == 1
+    ]
+    assert CLUSTER_ON_OFF not in clusters
+    assert level_control in clusters, f"Sibling binding was deleted: {clusters}"
+
+    # Clean up
+    await ws_client.call(
+        "matter_binding_helper/delete_binding",
+        cluster_id=level_control,
+        verify=False,
+        **target,
+    )
+
+
+@pytest.mark.asyncio
 async def test_debug_bindings_returns_raw_data(ws_client):
     """Debug bindings endpoint should return detailed cluster information."""
     result = await ws_client.call(

@@ -99,8 +99,14 @@ def binding_matches(
     target_endpoint_id: int | None,
     target_group_id: int | None,
     cluster_id: int | None = None,
+    exact_cluster: bool = False,
 ) -> bool:
-    """Check if a binding matches the given target parameters."""
+    """Check if a binding matches the given target parameters.
+
+    By default a None cluster_id matches any cluster. With exact_cluster the
+    binding's cluster must equal cluster_id, so None selects only a wildcard
+    binding (cluster omitted) and never a cluster-specific sibling.
+    """
     if target_node_id is not None and binding.target_node_id != target_node_id:
         return False
     if (
@@ -110,6 +116,8 @@ def binding_matches(
         return False
     if target_group_id is not None and binding.target_group_id != target_group_id:
         return False
+    if exact_cluster:
+        return binding.cluster_id == cluster_id
     return cluster_id is None or binding.cluster_id == cluster_id
 
 
