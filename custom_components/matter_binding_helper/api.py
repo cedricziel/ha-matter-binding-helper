@@ -169,7 +169,7 @@ async def ws_debug_node(
                                 a for a in dir(first_ep) if not a.startswith("_")
                             ],
                         }
-                except Exception as ep_err:
+                except Exception as ep_err:  # noqa: BLE001 - debug endpoint: report any introspection failure
                     first_endpoint_info = {"error": str(ep_err)}
 
             # Get node_data info
@@ -347,7 +347,7 @@ async def ws_debug_bindings(
                         "type": type(attr_value).__name__,
                         "value": repr(attr_value)[:1000],
                     }
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - debug endpoint: report any introspection failure
                 result["get_attribute_value_error"] = str(e)
 
         connection.send_result(msg["id"], result)
@@ -583,7 +583,7 @@ async def ws_debug_cluster_commands(
                             if hasattr(generated, "__iter__")
                             else [generated]
                         )
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - debug endpoint: report any introspection failure
                 cluster_info["error"] = str(e)
 
             # Try to get command names from cluster class
@@ -597,7 +597,7 @@ async def ws_debug_cluster_commands(
                             if cmd_obj and hasattr(cmd_obj, "command_id"):
                                 command_names[cmd_obj.command_id] = name
                     cluster_info["command_names"] = command_names
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 - debug endpoint: command names are optional
                 pass
 
             result["clusters"].append(cluster_info)
@@ -741,7 +741,7 @@ async def ws_debug_cluster_attributes(
                     continue
 
                 cluster_attrs[attr_name] = _serialize_value(attr_value)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - debug endpoint: report any introspection failure
                 cluster_attrs[attr_name] = {"error": str(e)}
 
         result["attributes"] = cluster_attrs
@@ -806,10 +806,12 @@ async def ws_get_eve_schedule(
             basic_info = getattr(node_data, "attributes", {})
             # Try to get vendor ID from basic info cluster
             for key, value in basic_info.items():
-                if hasattr(key, "ClusterId") and key.ClusterId == 40:  # Basic Info
-                    if hasattr(key, "AttributeId") and key.AttributeId == 1:  # VendorID
-                        vendor_id = value
-                        break
+                if (
+                    getattr(key, "ClusterId", None) == 40  # Basic Info
+                    and getattr(key, "AttributeId", None) == 1  # VendorID
+                ):
+                    vendor_id = value
+                    break
 
         # Get endpoint and check for Eve cluster
         endpoints = getattr(node, "endpoints", None)
@@ -830,24 +832,27 @@ async def ws_get_eve_schedule(
         # Also check raw node_data for clusters
         if node_data:
             node_attrs = getattr(node_data, "attributes", {})
-            for key in node_attrs.keys():
-                if hasattr(key, "EndpointId") and key.EndpointId == target_endpoint_id:
-                    if hasattr(key, "ClusterId") and key.ClusterId not in cluster_ids:
-                        cluster_ids.append(key.ClusterId)
+            for key in node_attrs:
+                if (
+                    hasattr(key, "EndpointId")
+                    and key.EndpointId == target_endpoint_id
+                    and hasattr(key, "ClusterId")
+                    and key.ClusterId not in cluster_ids
+                ):
+                    cluster_ids.append(key.ClusterId)
 
         result["cluster_ids"] = cluster_ids
         result["vendor_id"] = vendor_id
 
-        # Check if this is an Eve thermostat
+        # Check if this is an Eve thermostat, by vendor ID or (even without a
+        # vendor ID) by the presence of the Eve cluster
         if (
             not is_eve_thermostat(vendor_id, cluster_ids)
             and EVE_CLUSTER_ID not in cluster_ids
         ):
-            # Try to detect by cluster presence even without vendor ID
-            if EVE_CLUSTER_ID not in cluster_ids:
-                result["error"] = "Not an Eve thermostat (Eve cluster not found)"
-                connection.send_result(msg["id"], result)
-                return
+            result["error"] = "Not an Eve thermostat (Eve cluster not found)"
+            connection.send_result(msg["id"], result)
+            return
 
         result["has_eve_cluster"] = True
 
@@ -858,17 +863,19 @@ async def ws_get_eve_schedule(
             for key, value in node_attrs.items():
                 # Try AttributePath object format
                 if (
-                    hasattr(key, "EndpointId")
-                    and hasattr(key, "ClusterId")
-                    and hasattr(key, "AttributeId")
-                ):
-                    if (
+                    (
+                        hasattr(key, "EndpointId")
+                        and hasattr(key, "ClusterId")
+                        and hasattr(key, "AttributeId")
+                    )
+                    and (
                         key.EndpointId == target_endpoint_id
                         and key.ClusterId == EVE_CLUSTER_ID
-                    ):
-                        if key.AttributeId == EVE_SCHEDULE_ATTR:
-                            schedule_data = value
-                            break
+                    )
+                    and key.AttributeId == EVE_SCHEDULE_ATTR
+                ):
+                    schedule_data = value
+                    break
                 # Try string format "endpoint/cluster/attribute"
                 key_str = str(key)
                 if (
@@ -1057,7 +1064,7 @@ async def ws_list_acl(
         _LOGGER.debug("ws_list_acl: Found %d ACL entries", len(entries))
         connection.send_result(msg["id"], result)
     except Exception as err:
-        _LOGGER.error("ws_list_acl error: %s", err, exc_info=True)
+        _LOGGER.exception("ws_list_acl error")
         connection.send_error(msg["id"], "acl_read_failed", str(err))
 
 

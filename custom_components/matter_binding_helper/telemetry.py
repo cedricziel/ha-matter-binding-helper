@@ -137,7 +137,7 @@ def _get_cluster_details_v3(
             elif isinstance(attr_value, (list, tuple)):
                 result[cl_id][field_name] = list(attr_value)
 
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - telemetry must never break the integration
         _LOGGER.debug("Error getting cluster details for node %s: %s", node_id, err)
 
     return result
@@ -369,19 +369,14 @@ async def send_telemetry(hass: HomeAssistant) -> bool:
                 )
                 return False
 
-    except asyncio.TimeoutError:
+    except TimeoutError:
         _LOGGER.warning("Telemetry submission timed out after 30 seconds")
         return False
     except aiohttp.ClientError as err:
         _LOGGER.warning("Telemetry submission failed (network error): %s", err)
         return False
-    except Exception as err:
-        _LOGGER.error(
-            "Unexpected error sending telemetry (%s): %s",
-            type(err).__name__,
-            err,
-            exc_info=True,
-        )
+    except Exception:
+        _LOGGER.exception("Unexpected error sending telemetry")
         return False
 
 

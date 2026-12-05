@@ -300,9 +300,11 @@ def generate_automation_config(
     action_service = f"{config['action_domain']}.{config['action_service']}"
 
     # Adjust service if entity domain doesn't match action domain
-    if action_entity.domain != config["action_domain"]:
-        if action_entity.domain in ["light", "switch"]:
-            action_service = f"{action_entity.domain}.{config['action_service']}"
+    if action_entity.domain != config["action_domain"] and action_entity.domain in (
+        "light",
+        "switch",
+    ):
+        action_service = f"{action_entity.domain}.{config['action_service']}"
 
     action: dict[str, Any] = {
         "action": action_service,
@@ -388,9 +390,32 @@ async def create_automation(
         # Fallback: Try writing to automations.yaml
         _LOGGER.warning("Could not use config store, attempting YAML fallback")
         return await _create_automation_yaml_fallback(hass, config)
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - surface any failure to the UI
         _LOGGER.error("Failed to create automation: %s", err)
         return False, None, f"Failed to create automation: {err}"
+
+
+def _append_automation_to_yaml(yaml_path: str, config: dict[str, Any]) -> None:
+    """Append an automation to automations.yaml (blocking; run in executor)."""
+    import os
+
+    import yaml
+
+    automations = []
+
+    # Load existing automations
+    if os.path.exists(yaml_path):
+        with open(yaml_path, encoding="utf-8") as f:
+            content = yaml.safe_load(f)
+            if content:
+                automations = content if isinstance(content, list) else [content]
+
+    # Add new automation
+    automations.append(config)
+
+    # Write back
+    with open(yaml_path, "w", encoding="utf-8") as f:
+        yaml.dump(automations, f, default_flow_style=False, allow_unicode=True)
 
 
 async def _create_automation_yaml_fallback(
@@ -406,28 +431,11 @@ async def _create_automation_yaml_fallback(
     Returns:
         Tuple of (success, automation_id, message)
     """
-    import os
-
-    import yaml
-
     yaml_path = hass.config.path("automations.yaml")
 
     try:
-        automations = []
-
-        # Load existing automations
-        if os.path.exists(yaml_path):
-            with open(yaml_path, encoding="utf-8") as f:
-                content = yaml.safe_load(f)
-                if content:
-                    automations = content if isinstance(content, list) else [content]
-
-        # Add new automation
-        automations.append(config)
-
-        # Write back
-        with open(yaml_path, "w", encoding="utf-8") as f:
-            yaml.dump(automations, f, default_flow_style=False, allow_unicode=True)
+        # File I/O must not block the event loop
+        await hass.async_add_executor_job(_append_automation_to_yaml, yaml_path, config)
 
         # Reload automations
         await hass.services.async_call("automation", "reload", blocking=True)
@@ -435,7 +443,7 @@ async def _create_automation_yaml_fallback(
         automation_id = config.get("id", "")
         return True, automation_id, "Automation created successfully (YAML fallback)"
 
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - surface any failure to the UI
         _LOGGER.error("YAML fallback failed: %s", err)
         return False, None, f"Failed to create automation: {err}"
 

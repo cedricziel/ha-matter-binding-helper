@@ -87,7 +87,7 @@ def check_node_available(client: MatterClient, node_id: int) -> tuple[bool, str 
         if not node.available:
             return False, f"Node {node_id} is currently unavailable"
         return True, None
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - never block operations on this check
         _LOGGER.warning("Error checking node availability: %s", err)
         # Don't block operation if we can't check availability
         return True, None
@@ -110,9 +110,7 @@ def binding_matches(
         return False
     if target_group_id is not None and binding.target_group_id != target_group_id:
         return False
-    if cluster_id is not None and binding.cluster_id != cluster_id:
-        return False
-    return True
+    return cluster_id is None or binding.cluster_id == cluster_id
 
 
 def get_cluster_privilege(cluster_id: int) -> int:

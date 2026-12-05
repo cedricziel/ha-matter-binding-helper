@@ -275,10 +275,7 @@ def _binding_matches_for_delete(
         return False
 
     # Match cluster_id if provided
-    if cluster_id is not None and binding.cluster_id != cluster_id:
-        return False
-
-    return True
+    return cluster_id is None or binding.cluster_id == cluster_id
 
 
 def get_demo_acl(node_id: int) -> list[ACLEntry]:
