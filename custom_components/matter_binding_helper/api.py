@@ -91,6 +91,7 @@ async def async_setup(hass: HomeAssistant) -> None:
         vol.Required("type"): WS_TYPE_LIST_NODES,
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_list_nodes(
     hass: HomeAssistant,
@@ -108,6 +109,7 @@ async def ws_list_nodes(
         vol.Required("node_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_debug_node(
     hass: HomeAssistant,
@@ -201,6 +203,7 @@ async def ws_debug_node(
         vol.Required("type"): "matter_binding_helper/debug_devices",
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_debug_devices(
     hass: HomeAssistant,
@@ -250,6 +253,7 @@ async def ws_debug_devices(
         vol.Required("endpoint_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_debug_bindings(
     hass: HomeAssistant,
@@ -363,6 +367,7 @@ async def ws_debug_bindings(
         vol.Required("node_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_debug_match(
     hass: HomeAssistant,
@@ -434,6 +439,7 @@ async def ws_debug_match(
         vol.Required("endpoint_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_list_bindings(
     hass: HomeAssistant,
@@ -455,6 +461,7 @@ async def ws_list_bindings(
         vol.Required("type"): "matter_binding_helper/debug_client",
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_debug_client(
     hass: HomeAssistant,
@@ -497,6 +504,7 @@ async def ws_debug_client(
         vol.Optional("cluster_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_debug_cluster_commands(
     hass: HomeAssistant,
@@ -617,6 +625,7 @@ async def ws_debug_cluster_commands(
         vol.Required("cluster_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_debug_cluster_attributes(
     hass: HomeAssistant,
@@ -773,6 +782,7 @@ async def ws_debug_cluster_attributes(
         vol.Required("endpoint_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_get_eve_schedule(
     hass: HomeAssistant,
@@ -964,6 +974,7 @@ def _serialize_value(value: Any) -> dict[str, Any]:
         vol.Optional("provision_group", default=True): bool,
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_create_binding(
     hass: HomeAssistant,
@@ -1006,6 +1017,7 @@ async def ws_create_binding(
         vol.Required("endpoint_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_verify_bindings(
     hass: HomeAssistant,
@@ -1042,6 +1054,7 @@ async def ws_verify_bindings(
         vol.Required("node_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_list_acl(
     hass: HomeAssistant,
@@ -1080,6 +1093,7 @@ async def ws_list_acl(
         vol.Optional("cluster_id"): vol.Any(None, vol.Coerce(int)),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_provision_acl(
     hass: HomeAssistant,
@@ -1120,6 +1134,7 @@ async def ws_provision_acl(
         vol.Optional("cluster_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_remove_acl(
     hass: HomeAssistant,
@@ -1157,6 +1172,7 @@ async def ws_remove_acl(
         vol.Required("endpoint_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_provision_acl_for_bindings(
     hass: HomeAssistant,
@@ -1201,6 +1217,7 @@ async def ws_provision_acl_for_bindings(
         vol.Required("endpoint_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_repair_group_bindings(
     hass: HomeAssistant,
@@ -1239,6 +1256,7 @@ async def ws_repair_group_bindings(
         vol.Optional("node_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_cleanup_group_keys(
     hass: HomeAssistant,
@@ -1281,6 +1299,7 @@ async def ws_cleanup_group_keys(
         vol.Optional("remove_group", default=True): bool,
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_delete_binding(
     hass: HomeAssistant,
@@ -1324,6 +1343,7 @@ async def ws_delete_binding(
         vol.Required("type"): WS_TYPE_LIST_GROUPS,
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_list_groups(
     hass: HomeAssistant,
@@ -1346,6 +1366,7 @@ async def ws_list_groups(
         vol.Optional("clusters"): [vol.Coerce(int)],
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_create_group(
     hass: HomeAssistant,
@@ -1375,6 +1396,7 @@ async def ws_create_group(
         vol.Required("group_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_delete_group(
     hass: HomeAssistant,
@@ -1399,6 +1421,7 @@ async def ws_delete_group(
         vol.Required("endpoint_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_add_to_group(
     hass: HomeAssistant,
@@ -1425,6 +1448,7 @@ async def ws_add_to_group(
         vol.Required("endpoint_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_remove_from_group(
     hass: HomeAssistant,
@@ -1473,6 +1497,7 @@ async def ws_remove_from_group(
         vol.Optional("cool", default=False): bool,
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_get_schedule(
     hass: HomeAssistant,
@@ -1566,6 +1591,7 @@ async def ws_get_schedule(
         vol.Optional("cool", default=False): bool,
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_set_schedule(
     hass: HomeAssistant,
@@ -1619,6 +1645,7 @@ async def ws_set_schedule(
         vol.Required("endpoint_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_clear_schedule(
     hass: HomeAssistant,
@@ -1653,6 +1680,7 @@ async def ws_clear_schedule(
         vol.Required("type"): "matter_binding_helper/debug_telemetry",
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_debug_telemetry(
     hass: HomeAssistant,
@@ -1674,6 +1702,7 @@ async def ws_debug_telemetry(
         vol.Required("endpoint_id"): vol.Coerce(int),
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_debug_v3_extraction(
     hass: HomeAssistant,
@@ -1821,6 +1850,7 @@ async def ws_debug_v3_extraction(
         vol.Optional("preview_only", default=False): bool,
     }
 )
+@websocket_api.require_admin
 @websocket_api.async_response
 async def ws_create_automation(
     hass: HomeAssistant,
