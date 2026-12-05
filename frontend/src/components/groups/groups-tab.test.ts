@@ -9,6 +9,8 @@ import {
   elementUpdated,
   queryShadow,
   queryShadowAll,
+  createDeviceInfo,
+  createNode,
 } from "../../test-utils";
 
 // Import component
@@ -148,6 +150,39 @@ describe("GroupsTab", () => {
     });
   });
 
+  describe("member names (#322)", () => {
+    it("shows the node name with the id as secondary text", async () => {
+      const nodes = [createNode({ nodeId: 2, name: "Ceiling Light" })];
+      element = await fixture<GroupsTab>(html`
+        <matter-groups-tab .groups=${mockGroups} .nodes=${nodes}></matter-groups-tab>
+      `);
+
+      await elementUpdated(element);
+
+      const chip = queryShadow(element, ".member-chip");
+      expect(chip?.querySelector(".member-name")?.textContent).toBe("Ceiling Light");
+      expect(chip?.querySelector(".member-id")?.textContent).toContain("Node 2");
+    });
+
+    it("falls back to the node label when the name is generic", async () => {
+      const nodes = [
+        createNode({
+          nodeId: 2,
+          name: "Node 2",
+          deviceInfo: createDeviceInfo({ nodeLabel: "Desk Lamp" }),
+        }),
+      ];
+      element = await fixture<GroupsTab>(html`
+        <matter-groups-tab .groups=${mockGroups} .nodes=${nodes}></matter-groups-tab>
+      `);
+
+      await elementUpdated(element);
+
+      const chip = queryShadow(element, ".member-chip");
+      expect(chip?.querySelector(".member-name")?.textContent).toBe("Desk Lamp");
+    });
+  });
+
   describe("events", () => {
     it("dispatches group-click when group card clicked", async () => {
       element = await fixture<GroupsTab>(html`
@@ -209,6 +244,18 @@ describe("GroupsTab", () => {
 
       const buttons = queryShadowAll<HTMLButtonElement>(element, "button");
       buttons.find((b) => b.textContent?.trim() === "Repair")!.click();
+
+      expect(events).toHaveLength(1);
+    });
+
+    it("emits cleanup-group-keys-click when Clean up keys is clicked", async () => {
+      element = await fixture<GroupsTab>(html`
+        <matter-groups-tab .groups=${[]}></matter-groups-tab>
+      `);
+      const { events } = captureEvents(element, "cleanup-group-keys-click");
+
+      const buttons = queryShadowAll<HTMLButtonElement>(element, "button");
+      buttons.find((b) => b.textContent?.trim() === "Clean up keys")!.click();
 
       expect(events).toHaveLength(1);
     });

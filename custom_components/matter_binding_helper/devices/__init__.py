@@ -81,15 +81,21 @@ def find_device(
 
         # If required clusters are specified, all must be present
         required_clusters = fingerprint.get("requiredClusters")
-        if required_clusters and cluster_ids:
-            if not all(c in cluster_ids for c in required_clusters):
-                continue
+        if (
+            required_clusters
+            and cluster_ids
+            and not all(c in cluster_ids for c in required_clusters)
+        ):
+            continue
 
         # If required device types are specified, all must be present
         required_types = fingerprint.get("requiredDeviceTypes")
-        if required_types and device_types:
-            if not all(t in device_types for t in required_types):
-                continue
+        if (
+            required_types
+            and device_types
+            and not all(t in device_types for t in required_types)
+        ):
+            continue
 
         return device
 

@@ -132,7 +132,7 @@ describe("BindingWizard", () => {
               verified: false,
               message: "Binding created",
               bindings_found: 1,
-              error_type: null,
+              error_type: "success",
             },
           })}
         ></matter-binding-wizard>
@@ -237,7 +237,7 @@ describe("BindingWizard", () => {
               verified: false,
               message: "Binding created successfully",
               bindings_found: 1,
-              error_type: null,
+              error_type: "success",
             },
           })}
         ></matter-binding-wizard>
@@ -314,7 +314,7 @@ describe("BindingWizard", () => {
       const { events, cleanup } = captureEvents(element, "execute-acl");
 
       // Find the primary button (Set Permissions)
-      const btns = queryShadowAll(element, ".wizard-actions .btn-primary") as NodeListOf<HTMLButtonElement>;
+      const btns = queryShadowAll<HTMLButtonElement>(element, ".wizard-actions .btn-primary");
       const setPermissionsBtn = btns[btns.length - 1]; // Last primary button
       setPermissionsBtn?.click();
 
@@ -399,7 +399,7 @@ describe("BindingWizard", () => {
       );
 
       // Click on a different privilege option
-      const options = queryShadowAll(element, ".privilege-option") as NodeListOf<HTMLElement>;
+      const options = queryShadowAll<HTMLElement>(element, ".privilege-option");
       // Click on View option (first one)
       options[0]?.click();
 
@@ -419,7 +419,7 @@ describe("BindingWizard", () => {
               verified: false,
               message: "Binding created",
               bindings_found: 1,
-              error_type: null,
+              error_type: "success",
             },
           })}
         ></matter-binding-wizard>
@@ -546,7 +546,7 @@ describe("BindingWizard", () => {
               verified: true,
               message: "Binding verified",
               bindings_found: 1,
-              error_type: null,
+              error_type: "success",
             },
           })}
         ></matter-binding-wizard>

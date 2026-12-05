@@ -10,6 +10,7 @@ import { buttonStyles, stateStyles } from "../../styles/shared-styles";
 import { dialogBaseStyles } from "../../styles/dialog-styles";
 import type { MatterEndpoint, MatterGroup, MatterNode } from "../../types";
 import { getDeviceTypeName } from "../../types";
+import { getNodeDisplayName } from "../../node-name-logic";
 import {
   endpointMatchesGroup,
   groupControlClusters,
@@ -50,6 +51,10 @@ export class ManageGroupDialog extends LitElement {
       .member-label {
         font-size: 13px;
         color: var(--primary-text-color);
+      }
+      .member-id {
+        font-size: 12px;
+        color: var(--secondary-text-color);
       }
       .empty {
         font-size: 13px;
@@ -156,12 +161,15 @@ export class ManageGroupDialog extends LitElement {
 
   private _renderMember(nodeId: number, endpointId: number) {
     const node = this.availableNodes.find((n) => n.node_id === nodeId);
-    const name = node?.name ?? `Node ${nodeId}`;
+    const name = getNodeDisplayName(node, nodeId);
     const endpoint = node?.endpoints.find((e) => e.endpoint_id === endpointId);
     const label = endpoint ? this._endpointLabel(endpoint) : `EP ${endpointId}`;
     return html`
       <div class="member-row">
-        <span class="member-label">${name} — ${label}</span>
+        <span class="member-label"
+          >${name} — ${label}
+          <span class="member-id">(Node ${nodeId})</span></span
+        >
         <button
           type="button"
           class="btn btn-secondary"

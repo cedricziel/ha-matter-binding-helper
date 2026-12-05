@@ -140,6 +140,30 @@ describe("AclSection", () => {
       expect(text).toContain("Node 999");
     });
 
+    it("shows group-auth subjects as groups, not nodes (#347)", async () => {
+      const targetNode = createNode({ nodeId: 2, name: "Target Device" });
+      const node5 = createNode({ nodeId: 5, name: "Basement Switch" });
+      const entries: ACLEntry[] = [
+        createACLEntry({ authMode: 3, authModeName: "Group", subjects: [5, 6] }),
+      ];
+
+      element = await fixture<AclSection>(html`
+        <matter-acl-section
+          .node=${targetNode}
+          .entries=${entries}
+          .nodes=${[node5, targetNode]}
+          .groups=${[{ group_id: 6, name: "Upstairs", members: [] }]}
+        ></matter-acl-section>
+      `);
+
+      await elementUpdated(element);
+
+      const text = element.shadowRoot?.textContent;
+      expect(text).not.toContain("Basement Switch");
+      expect(text).toContain("Group 5");
+      expect(text).toContain("Upstairs (Group 6)");
+    });
+
     it("displays target cluster names", async () => {
       const node = createNode({ nodeId: 2 });
       const entries: ACLEntry[] = [

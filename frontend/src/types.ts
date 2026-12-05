@@ -248,7 +248,7 @@ export interface BindingWizardState {
   sourceEndpoint: MatterEndpoint;
   targetNode: MatterNode;
   targetEndpoint: MatterEndpoint;
-  clusterId: number;
+  clusterId: number | null;  // null = wildcard binding ("any cluster")
   selectedPrivilege: number;
   // Step results
   bindingResult?: BindingVerificationResponse;

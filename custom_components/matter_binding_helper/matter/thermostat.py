@@ -112,7 +112,7 @@ def get_cluster_accepted_commands(
 
         return None
 
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 - best-effort read of device data
         _LOGGER.debug(
             "get_cluster_accepted_commands: Error reading commands for node %s: %s",
             node_id,
@@ -279,12 +279,10 @@ async def get_thermostat_schedule(
                 endpoint_id,
             )
             return False  # type: ignore[return-value]
-        _LOGGER.error(
-            "get_thermostat_schedule: Error getting schedule for node %s endpoint %s: %s",
+        _LOGGER.exception(
+            "get_thermostat_schedule: Error getting schedule for node %s endpoint %s",
             node_id,
             endpoint_id,
-            err,
-            exc_info=True,
         )
         return None
 
@@ -380,13 +378,11 @@ async def set_thermostat_schedule(
         _LOGGER.info("set_thermostat_schedule: Schedule set successfully")
         return True
 
-    except Exception as err:
-        _LOGGER.error(
-            "set_thermostat_schedule: Error setting schedule for node %s endpoint %s: %s",
+    except Exception:
+        _LOGGER.exception(
+            "set_thermostat_schedule: Error setting schedule for node %s endpoint %s",
             node_id,
             endpoint_id,
-            err,
-            exc_info=True,
         )
         return False
 
@@ -443,13 +439,11 @@ async def clear_thermostat_schedule(
         _LOGGER.info("clear_thermostat_schedule: Schedule cleared successfully")
         return True
 
-    except Exception as err:
-        _LOGGER.error(
+    except Exception:
+        _LOGGER.exception(
             "clear_thermostat_schedule: Error clearing schedule for node %s "
-            "endpoint %s: %s",
+            "endpoint %s",
             node_id,
             endpoint_id,
-            err,
-            exc_info=True,
         )
         return False

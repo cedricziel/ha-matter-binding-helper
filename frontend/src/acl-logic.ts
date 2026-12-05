@@ -13,6 +13,8 @@ import {
   CLUSTER_THERMOSTAT,
   CLUSTER_SCENES,
 } from "./types";
+import type { ACLEntry, MatterGroup, MatterNode } from "./types";
+import { getNodeDisplayNameById } from "./node-name-logic";
 
 // Door Lock cluster ID
 const CLUSTER_DOOR_LOCK = 0x0101;
@@ -44,7 +46,9 @@ export const DEFAULT_CLUSTER_PRIVILEGE = ACL_PRIVILEGE_OPERATE;
  * @param clusterId - The Matter cluster ID
  * @returns The recommended privilege level (defaults to OPERATE)
  */
-export function getRecommendedPrivilege(clusterId: number): number {
+export function getRecommendedPrivilege(clusterId: number | null): number {
+  // A wildcard binding (null = any cluster) needs Operate like bound clusters.
+  if (clusterId === null) return DEFAULT_CLUSTER_PRIVILEGE;
   return CLUSTER_PRIVILEGE_MAP[clusterId] ?? DEFAULT_CLUSTER_PRIVILEGE;
 }
 
@@ -79,3 +83,90 @@ export const PRIVILEGE_OPTIONS: PrivilegeOption[] = [
     description: "Configure device settings",
   },
 ];
+
+// ACL AuthMode values (Matter AccessControl cluster, AuthModeEnum)
+export const ACL_AUTH_MODE_PASE = 1;
+export const ACL_AUTH_MODE_CASE = 2;
+export const ACL_AUTH_MODE_GROUP = 3;
+
+/** A resolved ACL subject for display. */
+export interface AclSubjectDisplay {
+  kind: "node" | "group" | "other";
+  id: number;
+  /** Primary label (device or group name) */
+  label: string;
+}
+
+/**
+ * Resolve an ACL subject for display.
+ *
+ * The meaning of a subject depends on the entry's auth mode: for CASE entries
+ * it is a node id, for Group entries it is a *group* id. Resolving a group
+ * subject against the node list would show e.g. group 5 as node 5 (#347).
+ */
+export function resolveAclSubject(
+  subjectId: number,
+  authMode: number,
+  nodes: MatterNode[],
+  groups: MatterGroup[]
+): AclSubjectDisplay {
+  if (authMode === ACL_AUTH_MODE_GROUP) {
+    const group = groups.find((g) => g.group_id === subjectId);
+    const name = group?.name?.trim();
+    return {
+      kind: "group",
+      id: subjectId,
+      label: name ? name : `Group ${subjectId}`,
+    };
+  }
+  if (authMode === ACL_AUTH_MODE_CASE) {
+    return {
+      kind: "node",
+      id: subjectId,
+      label: getNodeDisplayNameById(nodes, subjectId),
+    };
+  }
+  return { kind: "other", id: subjectId, label: `Subject ${subjectId}` };
+}
+
+/** Format an ACL subject as a single string, e.g. "Kitchen Light (5)". */
+export function formatAclSubject(
+  subjectId: number,
+  authMode: number,
+  nodes: MatterNode[],
+  groups: MatterGroup[]
+): string {
+  const subject = resolveAclSubject(subjectId, authMode, nodes, groups);
+  if (subject.kind === "group") {
+    return subject.label === `Group ${subjectId}`
+      ? subject.label
+      : `${subject.label} (Group ${subjectId})`;
+  }
+  if (subject.kind === "node") {
+    return subject.label === `Node ${subjectId}`
+      ? subject.label
+      : `${subject.label} (${subjectId})`;
+  }
+  return subject.label;
+}
+
+/** Minimal ACL entry shape needed for permission checks. */
+type AclEntryLike = Pick<ACLEntry, "auth_mode" | "privilege" | "subjects">;
+
+/**
+ * Whether an ACL entry grants `nodeId` at least `minPrivilege`.
+ *
+ * Only CASE entries name nodes; Group entries list group ids, so a group
+ * entry with subject 5 must never count as a grant for node 5. An empty
+ * subject list on a CASE entry means "any CASE-authenticated node".
+ */
+export function aclEntryGrantsNode(
+  entry: AclEntryLike,
+  nodeId: number,
+  minPrivilege: number = ACL_PRIVILEGE_OPERATE
+): boolean {
+  if (entry.auth_mode !== ACL_AUTH_MODE_CASE) return false;
+  if (entry.privilege < minPrivilege) return false;
+  const subjects = entry.subjects ?? [];
+  return subjects.length === 0 || subjects.includes(nodeId);
+}

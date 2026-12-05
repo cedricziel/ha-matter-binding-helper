@@ -10,6 +10,7 @@ A Home Assistant custom integration that provides a user interface for managing 
 - **Create Bindings**: Set up new bindings with smart recommendations and compatibility checking
 - **Delete Bindings**: Remove existing bindings
 - **Binding Recommendations**: Automatic suggestions for compatible device bindings
+- **Matter Groups as Entities**: Each Matter group becomes a light or switch entity usable in scenes and automations
 - **Automation Templates**: Pre-built automation templates for common scenarios (switches, buttons, etc.)
 - **Telemetry**: Optional anonymous device telemetry to improve Matter ecosystem understanding
 
@@ -37,8 +38,9 @@ Matter bindings allow devices to communicate directly with each other without go
 
 ### Manual Installation
 
-1. Download the latest release from GitHub
-2. Copy the `custom_components/matter_binding_helper` folder to your Home Assistant's `custom_components` directory
+1. Download **`matter_binding_helper.zip`** from the assets of the [latest release](https://github.com/cedricziel/ha-matter-binding-helper/releases/latest).
+   Don't use the "Source code" archives: they don't contain the built panel, and the sidebar panel fails with "Unable to load custom panel".
+2. Extract the zip into `custom_components/matter_binding_helper/` in your Home Assistant config directory. The zip contains the integration files directly, without a parent folder.
 3. Restart Home Assistant
 
 ## Configuration
@@ -49,6 +51,20 @@ Matter bindings allow devices to communicate directly with each other without go
 4. Follow the setup wizard
 
 After configuration, a new "Matter Bindings" panel will appear in your Home Assistant sidebar.
+
+### Group Entities
+
+Every Matter group created in the panel is also exposed as a Home Assistant entity, so you can use it in scenes, scripts and automations:
+
+- **Light groups** (On/Off + Level/Color, and untyped groups) become a `light` entity with on/off, brightness and transition.
+- **Plug groups** (On/Off only) become a `switch` entity.
+- Window-covering groups are not exposed yet.
+
+Entities are named after the group, appear as soon as a group is created and disappear when it is deleted; no restart is needed. The `entity_id` attribute lists the member entities and `matter_group_id` the Matter group id.
+
+Commands are forwarded to the members' existing Matter entities (one service call per domain, all members at once), and the group state is aggregated like a Home Assistant light group: on if any member is on, brightness averaged over the members that are on. This is not a Matter groupcast yet: the Matter server client offers no group command, so each member is still addressed individually.
+
+Group entities can be turned off under **Settings** > **Devices & Services** > **Matter Binding Helper** > **Configure** > *Create entities for Matter groups*. They are not created in demo mode.
 
 ## Development
 
@@ -85,7 +101,7 @@ make clean             # Clean everything
 #### Prerequisites
 
 - Python 3.11+
-- Node.js 18+
+- Node.js 24+ (CI and release builds use Node 24)
 - Docker & Docker Compose (for containerized development)
 
 #### Backend Setup

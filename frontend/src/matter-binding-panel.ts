@@ -30,7 +30,7 @@ import "./thermostat-schedule-editor";
 import { computeBindingRecommendations } from "./recommendation-logic";
 import { groupProgressStepStatus, isRelevantGroupProgress } from "./group-progress-logic";
 import { filterValidTargetEndpoints, getFirstValidTargetEndpoint, countCompatibleClusters, filterControlClusters } from "./binding-ui-logic";
-import { getRecommendedPrivilege, PRIVILEGE_OPTIONS } from "./acl-logic";
+import { aclEntryGrantsNode, getRecommendedPrivilege, PRIVILEGE_OPTIONS } from "./acl-logic";
 import * as api from "./api";
 
 // Import extracted components
@@ -85,7 +85,7 @@ export class MatterBindingPanel extends LitElement {
   @state() private _actionInProgress: string | null = null;
   @state() private _pendingBindingRecommendation: BindingRecommendation | null = null;
   @state() private _selectedClusterForBinding: number | null = null;
-  @state() private _pendingManualBinding: { sourceNode: MatterNode; sourceEndpoint: MatterEndpoint; targetNode: MatterNode; targetEndpoint: MatterEndpoint; clusterId: number } | null = null;
+  @state() private _pendingManualBinding: { sourceNode: MatterNode; sourceEndpoint: MatterEndpoint; targetNode: MatterNode; targetEndpoint: MatterEndpoint; clusterId: number | null } | null = null;
   @state() private _pendingDeleteBinding: BindingWithContext | null = null;
   @state() private _automationRecommendations: AutomationRecommendation[] = [];
   @state() private _eveSchedules: Map<number, EveSchedule> = new Map();
@@ -188,6 +188,10 @@ export class MatterBindingPanel extends LitElement {
   }
 
   protected firstUpdated(): void {
+    // Group names resolve Group-auth ACL subjects; load them up front (quietly,
+    // in the background) so ACLs don't show "Group <id>" until the Groups tab
+    // has been opened.
+    void this._loadGroupsQuietly();
     this._loadNodes().then(() => {
       // Load overview data after nodes are loaded
       if (this._activeTab === "overview") {
@@ -236,6 +240,16 @@ export class MatterBindingPanel extends LitElement {
       this._error = `Failed to load bindings: ${this._extractErrorMessage(err)}`;
     } finally {
       this._loading = false;
+    }
+  }
+
+  private async _loadGroupsQuietly(): Promise<void> {
+    try {
+      const response = await api.listGroups(this.hass);
+      this._groups = response.groups;
+    } catch (err) {
+      // Non-fatal: ACL subjects fall back to "Group <id>".
+      console.warn("Failed to preload groups:", err);
     }
   }
 
@@ -677,7 +691,7 @@ export class MatterBindingPanel extends LitElement {
     this._selectedTargetEndpointId = e.detail.endpointId;
   }
 
-  private _handleCreateDialogCreateBinding(e: CustomEvent<{ targetNodeId?: number; targetEndpointId?: number; targetGroupId?: number; clusterId: number }>) {
+  private _handleCreateDialogCreateBinding(e: CustomEvent<{ targetNodeId?: number; targetEndpointId?: number; targetGroupId?: number; clusterId: number | null }>) {
     const { targetNodeId, targetEndpointId, targetGroupId, clusterId } = e.detail;
 
     if (!this._selectedSourceNode || !this._selectedSourceEndpoint) return;
@@ -710,7 +724,7 @@ export class MatterBindingPanel extends LitElement {
     this._showCreateDialog = false;
   }
 
-  private async _createGroupBinding(targetGroupId: number, clusterId: number): Promise<void> {
+  private async _createGroupBinding(targetGroupId: number, clusterId: number | null): Promise<void> {
     if (!this._selectedSourceNode || !this._selectedSourceEndpoint) return;
     const sourceNode = this._selectedSourceNode;
     const sourceEndpoint = this._selectedSourceEndpoint;
@@ -882,6 +896,27 @@ export class MatterBindingPanel extends LitElement {
       await this._loadOverviewData();
     } catch (err) {
       this._error = `Failed to repair groups: ${this._extractErrorMessage(err)}`;
+    } finally {
+      this._actionInProgress = null;
+    }
+  }
+
+  private async _handleCleanupGroupKeys(): Promise<void> {
+    this._actionInProgress = "cleanup-group-keys";
+    try {
+      const r = await api.cleanupGroupKeys(this.hass);
+      const failed = r.results.filter((n) => !n.success).length;
+      const summary =
+        r.removed_key_sets === 0
+          ? `No stale group keys found on ${r.total} device(s).`
+          : `Removed ${r.removed_key_sets} stale group key set(s) across ${r.total} device(s).`;
+      this._error =
+        failed === 0
+          ? summary
+          : `${summary} ${failed} device(s) could not be cleaned (check device availability).`;
+      await this._loadGroups();
+    } catch (err) {
+      this._error = `Failed to clean up group keys: ${this._extractErrorMessage(err)}`;
     } finally {
       this._actionInProgress = null;
     }
@@ -1096,11 +1131,13 @@ export class MatterBindingPanel extends LitElement {
             : html`
                 <matter-groups-tab
                   .groups=${this._groups}
+                  .nodes=${this._nodes}
                   .loading=${this._loading}
                   @group-click=${this._handleGroupClick}
                   @create-group-click=${this._openCreateGroupDialog}
                   @delete-group=${this._handleDeleteGroup}
                   @repair-groups-click=${this._handleRepairGroups}
+                  @cleanup-group-keys-click=${this._handleCleanupGroupKeys}
                 ></matter-groups-tab>
               `}
         <matter-create-group-dialog
@@ -1668,6 +1705,7 @@ export class MatterBindingPanel extends LitElement {
           .node=${node}
           .entries=${this._aclEntries}
           .nodes=${this._nodes}
+          .groups=${this._groups}
           .loading=${this._aclLoading}
           @load-acl=${this._handleLoadAcl}
         ></matter-acl-section>
@@ -1873,14 +1911,9 @@ export class MatterBindingPanel extends LitElement {
 
     // Find a matching ACL entry
     for (const entry of targetACL) {
-      // Must be CASE auth mode (2) for device-to-device
-      if (entry.auth_mode !== 2) continue;
-
-      // Must have sufficient privilege
-      if (entry.privilege < requiredPrivilege) continue;
-
-      // Check subjects - empty means all authenticated, otherwise must include source
-      if (entry.subjects.length > 0 && !entry.subjects.includes(sourceNodeId)) continue;
+      // Must be a CASE entry (Group-auth subjects are group IDs, not nodes)
+      // with sufficient privilege that names the source node (or all nodes)
+      if (!aclEntryGrantsNode(entry, sourceNodeId, requiredPrivilege)) continue;
 
       // Check targets - empty means all, otherwise must match cluster
       if (entry.targets.length > 0) {
@@ -2314,7 +2347,7 @@ export class MatterBindingPanel extends LitElement {
     sourceEndpoint: MatterEndpoint,
     targetNode: MatterNode,
     targetEndpoint: MatterEndpoint,
-    clusterId: number
+    clusterId: number | null
   ): void {
     this._bindingWizard = {
       currentStep: "binding",

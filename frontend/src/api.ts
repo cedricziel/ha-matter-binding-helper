@@ -46,7 +46,7 @@ export async function createBinding(
   hass: HomeAssistant,
   sourceNodeId: number,
   sourceEndpointId: number,
-  clusterId: number,
+  clusterId: number | null,  // null = wildcard binding ("any cluster")
   targetNodeId?: number,
   targetEndpointId?: number,
   targetGroupId?: number,
@@ -57,7 +57,7 @@ export async function createBinding(
     type: `${DOMAIN}/create_binding`,
     source_node_id: sourceNodeId,
     source_endpoint_id: sourceEndpointId,
-    cluster_id: clusterId,
+    ...(clusterId !== null && { cluster_id: clusterId }),
     verify,
     provision_acl: provisionACL,
     ...(targetNodeId !== undefined && { target_node_id: targetNodeId }),
@@ -200,6 +200,35 @@ export async function repairGroupBindings(
     type: `${DOMAIN}/repair_group_bindings`,
     node_id: nodeId,
     endpoint_id: endpointId,
+  });
+}
+
+export interface CleanupGroupKeysNodeResult {
+  node_id: number | null;
+  success: boolean;
+  removed_groups: number[];
+  removed_key_sets: number[];
+  errors: string[];
+}
+
+export interface CleanupGroupKeysResponse {
+  success: boolean;
+  total: number;
+  removed_key_sets: number;
+  results: CleanupGroupKeysNodeResult[];
+}
+
+/**
+ * Remove stale group key material (leftover GroupKeyMap entries and unused key
+ * sets) from one node, or from every node when nodeId is omitted.
+ */
+export async function cleanupGroupKeys(
+  hass: HomeAssistant,
+  nodeId?: number
+): Promise<CleanupGroupKeysResponse> {
+  return hass.callWS({
+    type: `${DOMAIN}/cleanup_group_keys`,
+    ...(nodeId !== undefined ? { node_id: nodeId } : {}),
   });
 }
 

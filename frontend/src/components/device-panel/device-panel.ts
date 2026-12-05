@@ -8,6 +8,7 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type {
+  MatterGroup,
   MatterNode,
   MatterEndpoint,
   Binding,
@@ -17,6 +18,7 @@ import type {
   OperationErrorType,
 } from "../../types";
 import { getDeviceTypeName } from "../../types";
+import { ACL_PRIVILEGE_OPERATE, aclEntryGrantsNode } from "../../acl-logic";
 import { devicePanelStyles } from "../../styles/device-panel-styles";
 import { sharedStyles } from "../../styles/shared-styles";
 import { cardStyles } from "../../styles/card-styles";
@@ -42,6 +44,7 @@ export class DevicePanel extends LitElement {
   @property({ attribute: false }) bindings: Binding[] = [];
   @property({ attribute: false }) bindingsWithContext: BindingWithContext[] = [];
   @property({ attribute: false }) nodes: MatterNode[] = [];
+  @property({ attribute: false }) groups: MatterGroup[] = [];
   @property({ attribute: false }) aclEntries: ACLEntry[] | null = null;
   @property({ attribute: false }) targetACLCache: Map<number, ACLEntry[]> = new Map();
   @property({ type: Boolean }) aclLoading = false;
@@ -141,6 +144,7 @@ export class DevicePanel extends LitElement {
         .node=${this.node}
         .entries=${this.aclEntries}
         .nodes=${this.nodes}
+        .groups=${this.groups}
         .loading=${this.aclLoading}
         @load-acl=${this._handleLoadAcl}
       ></matter-acl-section>
@@ -477,13 +481,21 @@ export class DevicePanel extends LitElement {
 
     // Check if source node has operate permission on target
     const sourceNodeId = this.node.node_id;
-    const hasPermission = targetAcls.some((acl) => {
-      // Privilege 3 = Operate, 4 = Manage, 5 = Administer
-      if (acl.privilege < 3) return false;
-      // Check if subjects include the source node
-      if (acl.subjects === null) return true; // null = all nodes
-      return acl.subjects.includes(sourceNodeId);
-    });
+    // Only CASE entries name nodes; Group-auth subjects are group IDs. The
+    // entry must also cover this binding's endpoint and cluster: an Operate
+    // grant scoped to another cluster doesn't permit this binding. (A wildcard
+    // binding, cluster null, needs an any-cluster target.)
+    const hasPermission = targetAcls.some(
+      (acl) =>
+        aclEntryGrantsNode(acl, sourceNodeId, ACL_PRIVILEGE_OPERATE) &&
+        (!acl.targets ||
+          acl.targets.length === 0 ||
+          acl.targets.some(
+            (t) =>
+              (t.endpoint === null || t.endpoint === binding.target_endpoint_id) &&
+              (t.cluster === null || t.cluster === binding.cluster_id)
+          ))
+    );
 
     return {
       hasPermission,

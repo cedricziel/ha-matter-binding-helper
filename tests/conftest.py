@@ -271,8 +271,37 @@ class HABootstrapper:
         print(f"Unexpected flow result: {result}")
         return None
 
-    def commission_device(self, access_token: str, pairing_code: str) -> bool:
-        """Commission a Matter device via WebSocket API."""
+    def commission_device(
+        self,
+        access_token: str,
+        pairing_code: str,
+        attempts: int = 3,
+        retry_delay: float = 15.0,
+    ) -> bool:
+        """Commission a Matter device via WebSocket API, retrying on failure.
+
+        Commissioning in CI is occasionally flaky (mDNS discovery / PASE over a
+        freshly started container network fails with "Commission with code
+        failed"), independent of the change under test. A failed attempt leaves
+        the device's commissioning window open, so a short wait and retry is
+        safe and avoids red e2e runs on unrelated PRs.
+        """
+        for attempt in range(1, attempts + 1):
+            try:
+                if self._commission_once(access_token, pairing_code):
+                    return True
+            except (TimeoutError, OSError) as err:
+                print(f"[testcontainers] Commissioning attempt {attempt} raised: {err!r}")
+            if attempt < attempts:
+                print(
+                    f"[testcontainers] Commissioning attempt {attempt}/{attempts} "
+                    f"failed; retrying in {retry_delay:.0f}s"
+                )
+                time.sleep(retry_delay)
+        return False
+
+    def _commission_once(self, access_token: str, pairing_code: str) -> bool:
+        """Single commissioning attempt via the Matter integration's WS API."""
 
         async def _commission():
             ws_url = self.base_url.replace("http://", "ws://").replace("https://", "wss://")

@@ -1,8 +1,8 @@
 # Test dependencies for Matter Binding Helper integration tests
-pytest>=9.1.1
-pytest-asyncio>=1.4.0
-websockets>=17.2
+pytest>=9.2.0
+pytest-asyncio>=1.5.0
+websockets>=17.4
 testcontainers>=4.15.0
 requests>=2.34.2
 docker>=7.2.0
-pyyaml>=6.0.3  # fixtures read pinned Matter server image tags from docker-compose.yml
+pyyaml>=6.0.4  # fixtures read pinned Matter server image tags from docker-compose.yml

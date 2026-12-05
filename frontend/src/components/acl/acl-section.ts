@@ -7,8 +7,9 @@
 
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { ACLEntry, MatterNode } from "../../types";
+import type { ACLEntry, MatterGroup, MatterNode } from "../../types";
 import { CLUSTER_NAMES } from "../../types";
+import { formatAclSubject } from "../../acl-logic";
 import { buttonStyles, stateStyles } from "../../styles/shared-styles";
 import { baseCardStyles, aclEntryStyles } from "../../styles/card-styles";
 
@@ -143,6 +144,10 @@ export class AclSection extends LitElement {
   @property({ attribute: false })
   nodes: MatterNode[] = [];
 
+  /** Known groups (for resolving Group-auth subjects, which are group IDs) */
+  @property({ attribute: false })
+  groups: MatterGroup[] = [];
+
   /** Whether ACL is currently loading */
   @property({ type: Boolean })
   loading = false;
@@ -188,13 +193,10 @@ export class AclSection extends LitElement {
   }
 
   private _renderEntry(entry: ACLEntry, index: number) {
-    // Resolve subject node IDs to names
-    const subjectNames = entry.subjects.map((subjectId) => {
-      const subjectNode = this.nodes.find((n) => n.node_id === subjectId);
-      return subjectNode
-        ? `${subjectNode.name} (${subjectId})`
-        : `Node ${subjectId}`;
-    });
+    // Resolve subjects: node IDs for CASE entries, group IDs for Group entries
+    const subjectNames = entry.subjects.map((subjectId) =>
+      formatAclSubject(subjectId, entry.auth_mode, this.nodes, this.groups)
+    );
 
     // Format targets
     const targetStrings =
