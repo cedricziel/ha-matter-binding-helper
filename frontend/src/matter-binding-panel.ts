@@ -887,6 +887,27 @@ export class MatterBindingPanel extends LitElement {
     }
   }
 
+  private async _handleCleanupGroupKeys(): Promise<void> {
+    this._actionInProgress = "cleanup-group-keys";
+    try {
+      const r = await api.cleanupGroupKeys(this.hass);
+      const failed = r.results.filter((n) => !n.success).length;
+      const summary =
+        r.removed_key_sets === 0
+          ? `No stale group keys found on ${r.total} device(s).`
+          : `Removed ${r.removed_key_sets} stale group key set(s) across ${r.total} device(s).`;
+      this._error =
+        failed === 0
+          ? summary
+          : `${summary} ${failed} device(s) could not be cleaned (check device availability).`;
+      await this._loadGroups();
+    } catch (err) {
+      this._error = `Failed to clean up group keys: ${this._extractErrorMessage(err)}`;
+    } finally {
+      this._actionInProgress = null;
+    }
+  }
+
   private _handleDeleteGroup(e: CustomEvent<{ group: MatterGroup }>): void {
     // Deleting a group is destructive (removes its key material and membership);
     // confirm first.
@@ -1101,6 +1122,7 @@ export class MatterBindingPanel extends LitElement {
                   @create-group-click=${this._openCreateGroupDialog}
                   @delete-group=${this._handleDeleteGroup}
                   @repair-groups-click=${this._handleRepairGroups}
+                  @cleanup-group-keys-click=${this._handleCleanupGroupKeys}
                 ></matter-groups-tab>
               `}
         <matter-create-group-dialog

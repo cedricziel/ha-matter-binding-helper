@@ -213,6 +213,18 @@ describe("GroupsTab", () => {
       expect(events).toHaveLength(1);
     });
 
+    it("emits cleanup-group-keys-click when Clean up keys is clicked", async () => {
+      element = await fixture<GroupsTab>(html`
+        <matter-groups-tab .groups=${[]}></matter-groups-tab>
+      `);
+      const { events } = captureEvents(element, "cleanup-group-keys-click");
+
+      const buttons = queryShadowAll<HTMLButtonElement>(element, "button");
+      buttons.find((b) => b.textContent?.trim() === "Clean up keys")!.click();
+
+      expect(events).toHaveLength(1);
+    });
+
     it("emits delete-group (and not group-click) when Delete is clicked", async () => {
       element = await fixture<GroupsTab>(html`
         <matter-groups-tab .groups=${mockGroups}></matter-groups-tab>
