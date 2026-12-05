@@ -1,5 +1,61 @@
 # Changelog
 
+## [0.36.0](https://github.com/cedricziel/ha-matter-binding-helper/compare/v0.35.12...v0.36.0) (2026-12-05)
+
+
+### Features
+
+* **devices:** port virtual devices to new rs-matter stack API ([#514](https://github.com/cedricziel/ha-matter-binding-helper/issues/514)) ([03ae06e](https://github.com/cedricziel/ha-matter-binding-helper/commit/03ae06e62df2c6ac8f6e92fc85fd9f3a3db2eadb)), closes [#508](https://github.com/cedricziel/ha-matter-binding-helper/issues/508)
+* expose Matter groups as light/switch entities ([#519](https://github.com/cedricziel/ha-matter-binding-helper/issues/519)) ([7898076](https://github.com/cedricziel/ha-matter-binding-helper/commit/789807659ad778266bfa5678e80b46671c96ed04))
+* support wildcard (any-cluster) bindings ([#517](https://github.com/cedricziel/ha-matter-binding-helper/issues/517)) ([0662b4c](https://github.com/cedricziel/ha-matter-binding-helper/commit/0662b4c3fe21a9af6e341df602c7775899d57daf)), closes [#335](https://github.com/cedricziel/ha-matter-binding-helper/issues/335)
+
+
+### Bug Fixes
+
+* explain missing panel bundle instead of failing with a 404 ([#513](https://github.com/cedricziel/ha-matter-binding-helper/issues/513)) ([5cefbac](https://github.com/cedricziel/ha-matter-binding-helper/commit/5cefbaceb7d856abb4fe670901e58097604bb771)), closes [#370](https://github.com/cedricziel/ha-matter-binding-helper/issues/370)
+* **groups:** clean up group keys on member removal and group deletion ([#518](https://github.com/cedricziel/ha-matter-binding-helper/issues/518)) ([71d822f](https://github.com/cedricziel/ha-matter-binding-helper/commit/71d822f35c9cdb4fa2eba2d38571729ab9ec2f33))
+* iterate device_registry.devices instead of its deprecated mapping view ([#504](https://github.com/cedricziel/ha-matter-binding-helper/issues/504)) ([813d71d](https://github.com/cedricziel/ha-matter-binding-helper/commit/813d71d651d7bf9a8deb91659701cb4bd44a6a09)), closes [#415](https://github.com/cedricziel/ha-matter-binding-helper/issues/415)
+* show group ACL subjects as groups and group members by name ([#516](https://github.com/cedricziel/ha-matter-binding-helper/issues/516)) ([97d4a75](https://github.com/cedricziel/ha-matter-binding-helper/commit/97d4a75cee5e2ed7c5cb964d447bf589b6157da8))
+* stop blocking Home Assistant startup on delayed telemetry ([#511](https://github.com/cedricziel/ha-matter-binding-helper/issues/511)) ([5069fcc](https://github.com/cedricziel/ha-matter-binding-helper/commit/5069fccab7be49f1793c06074ba4ce06c2b31237)), closes [#119](https://github.com/cedricziel/ha-matter-binding-helper/issues/119)
+* stop flooding the log when an endpoint's bindings can't be read ([#512](https://github.com/cedricziel/ha-matter-binding-helper/issues/512)) ([2e7a0a7](https://github.com/cedricziel/ha-matter-binding-helper/commit/2e7a0a7409d13dedc312c8dfefe6a8f40fbcf214)), closes [#396](https://github.com/cedricziel/ha-matter-binding-helper/issues/396)
+
+
+### Miscellaneous
+
+* align Python tooling and fix ruff 0.17 findings ([#515](https://github.com/cedricziel/ha-matter-binding-helper/issues/515)) ([8e91b9f](https://github.com/cedricziel/ha-matter-binding-helper/commit/8e91b9f756db215678be9bd31803cabe88a62a76))
+* **deps-dev:** bump @open-wc/testing from 4.0.0 to 5.0.0 in /frontend ([#391](https://github.com/cedricziel/ha-matter-binding-helper/issues/391)) ([f3f0c66](https://github.com/cedricziel/ha-matter-binding-helper/commit/f3f0c6637cf851ec11fc70b6dd3032e5f5302f11))
+* **deps-dev:** bump @rollup/plugin-terser in /frontend ([#472](https://github.com/cedricziel/ha-matter-binding-helper/issues/472)) ([2eedc34](https://github.com/cedricziel/ha-matter-binding-helper/commit/2eedc34ffa3ea9cbe8c4f64451fb3c0ea0198bc4))
+* **deps-dev:** bump @rollup/plugin-typescript in /frontend ([#488](https://github.com/cedricziel/ha-matter-binding-helper/issues/488)) ([89e82f7](https://github.com/cedricziel/ha-matter-binding-helper/commit/89e82f7acf070ee0b14dfab1122f1680ad1ae0e0))
+* **deps-dev:** bump @typescript-eslint/eslint-plugin in /frontend ([#480](https://github.com/cedricziel/ha-matter-binding-helper/issues/480)) ([15ee1c3](https://github.com/cedricziel/ha-matter-binding-helper/commit/15ee1c3599a0429cc580477bd36e1ba77667df8f))
+* **deps-dev:** bump @vitest/ui from 5.0.5 to 5.1.0 in /frontend ([#490](https://github.com/cedricziel/ha-matter-binding-helper/issues/490)) ([98d8b06](https://github.com/cedricziel/ha-matter-binding-helper/commit/98d8b0690317fc92ae6ee8e1c3badcde0bbe569d))
+* **deps-dev:** bump @vitest/ui from 5.1.0 to 5.1.2 in /frontend ([#523](https://github.com/cedricziel/ha-matter-binding-helper/issues/523)) ([49820cb](https://github.com/cedricziel/ha-matter-binding-helper/commit/49820cb2ff4fb8f05f2453e3555767c49ba2e749))
+* **deps-dev:** bump happy-dom from 20.14.0 to 21.0.4 in /frontend ([#526](https://github.com/cedricziel/ha-matter-binding-helper/issues/526)) ([a4fbedc](https://github.com/cedricziel/ha-matter-binding-helper/commit/a4fbedca1d3900854514289ba44d3bc4f025952e))
+* **deps-dev:** bump prettier from 3.9.10 to 3.10.1 in /frontend ([#525](https://github.com/cedricziel/ha-matter-binding-helper/issues/525)) ([cc0d4fa](https://github.com/cedricziel/ha-matter-binding-helper/commit/cc0d4fa036b98ca17d9f30f73b67e2cf87d707a0))
+* **deps-dev:** bump tslib from 2.8.1 to 2.9.1 in /frontend ([#493](https://github.com/cedricziel/ha-matter-binding-helper/issues/493)) ([a23b91a](https://github.com/cedricziel/ha-matter-binding-helper/commit/a23b91a151802cdf2e4f4be4b21f85a08c5682c9))
+* **deps-dev:** bump typescript-eslint to 8.74.0 in /frontend ([#522](https://github.com/cedricziel/ha-matter-binding-helper/issues/522)) ([a156b5f](https://github.com/cedricziel/ha-matter-binding-helper/commit/a156b5f2aa72c73d2f0a525dae0e37bb8aa86411))
+* **deps-dev:** bump vitest and @vitest/ui to 5.0.5 in /frontend ([#486](https://github.com/cedricziel/ha-matter-binding-helper/issues/486)) ([85a0e79](https://github.com/cedricziel/ha-matter-binding-helper/commit/85a0e7914a70d9efacf2329bf38795fe17f857bc))
+* **deps-dev:** bump vitest from 5.0.5 to 5.1.0 in /frontend ([#492](https://github.com/cedricziel/ha-matter-binding-helper/issues/492)) ([25d91ca](https://github.com/cedricziel/ha-matter-binding-helper/commit/25d91cabde60e57c8ce35affb1e0367717a977d1))
+* **deps-dev:** bump vitest from 5.1.0 to 5.1.2 in /frontend ([#524](https://github.com/cedricziel/ha-matter-binding-helper/issues/524)) ([72bf789](https://github.com/cedricziel/ha-matter-binding-helper/commit/72bf7891162763b4bfc4d8ed12e3e9953457843c))
+* **deps-dev:** update pytest-homeassistant-custom-component requirement ([#465](https://github.com/cedricziel/ha-matter-binding-helper/issues/465)) ([ae39e5d](https://github.com/cedricziel/ha-matter-binding-helper/commit/ae39e5d58682456f970e558faefebada0e09a602))
+* **deps-dev:** update pytest-homeassistant-custom-component requirement ([#475](https://github.com/cedricziel/ha-matter-binding-helper/issues/475)) ([5871e36](https://github.com/cedricziel/ha-matter-binding-helper/commit/5871e3645e41d961febbefb2254906391e581ac7))
+* **deps-dev:** update ruff requirement ([#474](https://github.com/cedricziel/ha-matter-binding-helper/issues/474)) ([ead3813](https://github.com/cedricziel/ha-matter-binding-helper/commit/ead3813e20720c7cda43a779019083510018ac08))
+* **deps-dev:** update ruff requirement ([#482](https://github.com/cedricziel/ha-matter-binding-helper/issues/482)) ([a76fa95](https://github.com/cedricziel/ha-matter-binding-helper/commit/a76fa95421ad73cdf3944621b721e09ee45f7cfc))
+* **deps-dev:** update ruff requirement ([#503](https://github.com/cedricziel/ha-matter-binding-helper/issues/503)) ([bd90ddf](https://github.com/cedricziel/ha-matter-binding-helper/commit/bd90ddf3a3c8bf2ac9397662cbd29e76c2416e00))
+* **deps:** bump env_logger in /devices/rust-device ([#501](https://github.com/cedricziel/ha-matter-binding-helper/issues/501)) ([a19fd7a](https://github.com/cedricziel/ha-matter-binding-helper/commit/a19fd7a510ef3adaab52231c0f19c3aefa874bb5))
+* **deps:** bump log from 0.4.34 to 0.4.35 in /devices/rust-device ([#479](https://github.com/cedricziel/ha-matter-binding-helper/issues/479)) ([4ef89ba](https://github.com/cedricziel/ha-matter-binding-helper/commit/4ef89ba001350c60e3f2ffd7334bc646117a1cd8))
+* **deps:** update homeassistant requirement ([#463](https://github.com/cedricziel/ha-matter-binding-helper/issues/463)) ([b6d36d5](https://github.com/cedricziel/ha-matter-binding-helper/commit/b6d36d5693ddf1d1e33b99319a59f09db74e7de6))
+* **deps:** update homeassistant requirement ([#477](https://github.com/cedricziel/ha-matter-binding-helper/issues/477)) ([ebb3c30](https://github.com/cedricziel/ha-matter-binding-helper/commit/ebb3c30b9643ab54e7df51c9dd1ea7f9ffcec484))
+* **deps:** update homeassistant requirement ([#506](https://github.com/cedricziel/ha-matter-binding-helper/issues/506)) ([5ebbf2f](https://github.com/cedricziel/ha-matter-binding-helper/commit/5ebbf2fab6cf5dfe5d3467ee8a8922b95da43413))
+* **deps:** update pytest requirement from &gt;=9.1.1 to &gt;=9.2.0 ([#485](https://github.com/cedricziel/ha-matter-binding-helper/issues/485)) ([bd21bb2](https://github.com/cedricziel/ha-matter-binding-helper/commit/bd21bb250ed00ca657c7ab4ac77f4f1253253b94))
+* **deps:** update pytest-asyncio requirement from &gt;=1.4.0 to &gt;=1.5.0 ([#495](https://github.com/cedricziel/ha-matter-binding-helper/issues/495)) ([aee795c](https://github.com/cedricziel/ha-matter-binding-helper/commit/aee795c6ac6a77401cc3e08357263801988b1e5e))
+* **deps:** update pyyaml requirement from &gt;=6.0.3 to &gt;=6.0.4 ([#499](https://github.com/cedricziel/ha-matter-binding-helper/issues/499)) ([428d934](https://github.com/cedricziel/ha-matter-binding-helper/commit/428d934f826cd84b97e9951fbd3a4d8987afaf20))
+* **deps:** update websockets requirement from &gt;=17.2 to &gt;=17.3 ([#476](https://github.com/cedricziel/ha-matter-binding-helper/issues/476)) ([693c58e](https://github.com/cedricziel/ha-matter-binding-helper/commit/693c58e17f94585c8994a794127325ac66a892b6))
+* **deps:** update websockets requirement from &gt;=17.3 to &gt;=17.4 ([#483](https://github.com/cedricziel/ha-matter-binding-helper/issues/483)) ([213abf4](https://github.com/cedricziel/ha-matter-binding-helper/commit/213abf4a3cc89f913a613ea90c15f355e5d3dc16))
+* **frontend:** upgrade to TypeScript 7 ([#510](https://github.com/cedricziel/ha-matter-binding-helper/issues/510)) ([0deef9d](https://github.com/cedricziel/ha-matter-binding-helper/commit/0deef9dc29b5dd8251b23fcad0330e1638b36e44))
+* sync hacs.json Home Assistant floor ([#471](https://github.com/cedricziel/ha-matter-binding-helper/issues/471)) ([f1748cf](https://github.com/cedricziel/ha-matter-binding-helper/commit/f1748cfbaad076378f43fdb1ba76d1ce96aac377))
+* sync hacs.json Home Assistant floor ([#478](https://github.com/cedricziel/ha-matter-binding-helper/issues/478)) ([e84a020](https://github.com/cedricziel/ha-matter-binding-helper/commit/e84a020f030ed804ebcde8d76b0230275c7d651e))
+* sync hacs.json Home Assistant floor ([#507](https://github.com/cedricziel/ha-matter-binding-helper/issues/507)) ([dda4a80](https://github.com/cedricziel/ha-matter-binding-helper/commit/dda4a80c3f0940cbcb3231ef7742b0255cd5dd30))
+
 ## [0.35.12](https://github.com/cedricziel/ha-matter-binding-helper/compare/v0.35.11...v0.35.12) (2026-10-24)
 
 
