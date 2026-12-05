@@ -1,7 +1,9 @@
 services:
   homeassistant:
     container_name: ha-matter-binding-helper-dev
-    image: ghcr.io/home-assistant/home-assistant:stable
+    # Pinned so upstream releases can't silently change what CI tests; Dependabot
+    # (docker-compose ecosystem) bumps it, and the test fixtures read this tag.
+    image: ghcr.io/home-assistant/home-assistant:2026.12.0
     volumes:
       # Mount custom component for development
       - ./custom_components/matter_binding_helper:/config/custom_components/matter_binding_helper:ro
@@ -20,7 +22,7 @@ services:
 
   matter-server:
     container_name: matter-server
-    # Pinned so Dependabot (docker ecosystem) bumps it; the test fixtures read
+    # Pinned so Dependabot (docker-compose ecosystem) bumps it; the test fixtures read
     # this exact tag out of this file, so there is one source of truth.
     image: ghcr.io/home-assistant-libs/python-matter-server:8.1.0
     volumes:

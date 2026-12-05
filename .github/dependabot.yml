@@ -30,11 +30,11 @@ updates:
     schedule:
       interval: "weekly"
 
-  # Matter server backend images (python-matter-server + matterjs-server) and
-  # other pinned images in docker-compose.yml. The test fixtures read these tags
-  # out of the compose file, so bumping here updates the [python]/[matterjs]
-  # e2e matrix too.
-  - package-ecosystem: "docker"
+  # Pinned images in docker-compose.yml: Home Assistant, python-matter-server and
+  # matterjs-server. The test fixtures read these tags out of the compose file,
+  # so bumping here updates the HA version and the [python]/[matterjs] matrix
+  # under test. (The "docker" ecosystem only scans Dockerfiles, not compose.)
+  - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:
       interval: "weekly"

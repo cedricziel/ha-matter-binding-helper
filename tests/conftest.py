@@ -410,9 +410,9 @@ def docker_network():
 # same WebSocket API, port 5580 and /ws path — so only the image differs.
 #
 # The image *tags* are not duplicated here: they live in docker-compose.yml
-# (single source of truth, bumped by Dependabot's docker ecosystem) and we read
-# them out of it by service name. Both backends run by default; restrict locally
-# with e.g. MATTER_BACKENDS=python.
+# (single source of truth, bumped by Dependabot's docker-compose ecosystem) and
+# we read them out of it by service name. Both backends run by default; restrict
+# locally with e.g. MATTER_BACKENDS=python.
 MATTER_BACKEND_SERVICES = {
     "python": "matter-server",
     "matterjs": "matter-server-js",
@@ -421,11 +421,10 @@ MATTER_BACKEND_SERVICES = {
 _COMPOSE_FILE = Path(__file__).resolve().parent.parent / "docker-compose.yml"
 
 
-def matter_backend_image(backend: str) -> str:
-    """Resolve a backend key to its pinned image via docker-compose.yml."""
+def compose_image(service: str) -> str:
+    """Return the pinned image of a docker-compose.yml service."""
     import yaml
 
-    service = MATTER_BACKEND_SERVICES[backend]
     compose = yaml.safe_load(_COMPOSE_FILE.read_text())
     try:
         return compose["services"][service]["image"]
@@ -433,6 +432,11 @@ def matter_backend_image(backend: str) -> str:
         raise RuntimeError(
             f"docker-compose.yml has no image for service {service!r}"
         ) from exc
+
+
+def matter_backend_image(backend: str) -> str:
+    """Resolve a backend key to its pinned image via docker-compose.yml."""
+    return compose_image(MATTER_BACKEND_SERVICES[backend])
 
 
 def _selected_matter_backends() -> list[str]:
@@ -622,7 +626,7 @@ def ha_container(
     custom_component_path = project_root / "custom_components" / "matter_binding_helper"
 
     container = (
-        DockerContainer("ghcr.io/home-assistant/home-assistant:stable")
+        DockerContainer(compose_image("homeassistant"))
         .with_name("ha-test")
         .with_exposed_ports(8123)
         .with_volume_mapping(
