@@ -37,7 +37,14 @@ from .utils import (
     get_user_friendly_error,
     parse_error_type,
 )
-from .wire import accessing_fabric_index, is_other_fabric, unwrap_attr
+from .wire import (
+    accessing_fabric_index,
+    is_other_fabric,
+    struct_field,
+    unwrap_attr,
+    unwrap_attr_list,
+    write_fabric_scoped_list,
+)
 
 if TYPE_CHECKING:
     from matter_server.client import MatterClient
@@ -529,6 +536,118 @@ def acl_entry_to_dict(entry: ACLEntry) -> dict[str, Any]:
     )
 
 
+# AccessControlEntryStruct / AccessControlTargetStruct TLV tags, for the generic
+# write_attribute fallback below (fabricIndex, tag 254, is added by wire.py).
+ACL_ENTRY_TAGS = {"privilege": 1, "authMode": 2, "subjects": 3, "targets": 4}
+ACL_TARGET_TAGS = {"cluster": 0, "endpoint": 1, "deviceType": 2}
+
+
+def _entry_auth_mode(entry: dict[str, Any]) -> Any:
+    return entry.get("authMode", entry.get("auth_mode"))
+
+
+def _group_entries_naming_node(
+    node_id: int, entries: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Group-auth entries whose subject (a group id) equals ``node_id``.
+
+    matterjs-server >= 1.6 strips every ``set_acl_entry`` subject equal to the
+    target node's id as a "self-ACL", without looking at the auth mode. For a
+    Group entry the subjects are group ids, so writing group N's entry to node N
+    is silently dropped while the write still reports success.
+    """
+    return [
+        entry
+        for entry in entries
+        if _entry_auth_mode(entry) == ACL_AUTH_MODE_GROUP
+        and node_id in {int(s) for s in entry.get("subjects") or []}
+    ]
+
+
+def _acl_contains_group_entries(
+    readback: list[Any],
+    wanted: list[dict[str, Any]],
+    fabric_index: int | None = None,
+) -> bool:
+    """True if every wanted Group entry's subjects are in one of our fabric's
+    Group readback entries (reads are not fabric-filtered)."""
+    present: list[set[int]] = []
+    for entry in readback:
+        if is_other_fabric(entry, fabric_index):
+            continue
+        auth_mode = struct_field(entry, "authMode", ACL_ENTRY_TAGS["authMode"])
+        if auth_mode is None or int(auth_mode) != ACL_AUTH_MODE_GROUP:
+            continue
+        subjects = struct_field(entry, "subjects", ACL_ENTRY_TAGS["subjects"]) or []
+        present.append({int(s) for s in subjects})
+    return all(
+        any({int(s) for s in w.get("subjects") or []} <= p for p in present)
+        for w in wanted
+    )
+
+
+def _acl_write_fields(entry: dict[str, Any]) -> dict[str, Any]:
+    """Logical name→value fields of an ACL entry for write_fabric_scoped_list."""
+    targets = entry.get("targets")
+    return {
+        "privilege": entry.get("privilege"),
+        "authMode": _entry_auth_mode(entry),
+        "subjects": entry.get("subjects"),
+        "targets": [
+            {
+                "cluster": t.get("cluster"),
+                "endpoint": t.get("endpoint"),
+                "deviceType": t.get("deviceType", t.get("device_type")),
+            }
+            for t in targets
+        ]
+        if targets
+        else None,
+    }
+
+
+async def _ensure_group_entries_written(
+    client: MatterClient,
+    node_id: int,
+    acl_entries: list[dict[str, Any]],
+) -> bool:
+    """Make sure Group entries hit by the matter.js self-ACL filter landed.
+
+    Only acts when a Group entry names ``node_id`` as a subject. If the readback
+    after ``set_acl_entry`` lacks it, rewrite the whole list with a generic
+    ``write_attribute`` (which has no such filter) via the verified
+    fabric-scoped write path. Returns False if the entry still isn't present.
+    """
+    wanted = _group_entries_naming_node(node_id, acl_entries)
+    if not wanted:
+        return True
+
+    fabric_index = await accessing_fabric_index(client, node_id)
+    readback = unwrap_attr_list(
+        await client.read_attribute(node_id=node_id, attribute_path=ACL_PATH),
+        ACL_PATH,
+    )
+    if _acl_contains_group_entries(readback, wanted, fabric_index):
+        return True
+
+    _LOGGER.warning(
+        "write_acl: set_acl_entry dropped the group-auth entry whose group id "
+        "equals node %s (matterjs-server self-ACL filter); rewriting the ACL "
+        "with write_attribute",
+        node_id,
+    )
+    ok, _ = await write_fabric_scoped_list(
+        client,
+        node_id,
+        ACL_PATH,
+        [_acl_write_fields(e) for e in acl_entries],
+        ACL_ENTRY_TAGS,
+        lambda entries: _acl_contains_group_entries(entries, wanted, fabric_index),
+        nested_tag_maps={"targets": ACL_TARGET_TAGS},
+    )
+    return ok
+
+
 async def write_acl(
     hass: HomeAssistant,
     node_id: int,
@@ -685,6 +804,16 @@ async def write_acl(
                     acl_entries_count=len(acl_entries) - len(failed_entries),
                     error_type=OperationErrorType.DEVICE_REJECTED,
                 )
+
+        if not await _ensure_group_entries_written(client, node_id, acl_entries):
+            return ACLProvisioningResult(
+                success=False,
+                message=(
+                    "ACL write did not persist the group-auth entry for a group "
+                    f"whose id equals node {node_id}"
+                ),
+                error_type=OperationErrorType.DEVICE_REJECTED,
+            )
 
         return ACLProvisioningResult(
             success=True,

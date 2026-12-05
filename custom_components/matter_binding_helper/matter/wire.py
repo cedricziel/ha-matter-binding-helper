@@ -139,21 +139,39 @@ def is_other_fabric(entry: Any, fabric_index: int | None) -> bool:
     return index != 0 and index != fabric_index
 
 
+def _encode_fields(
+    fields: dict[str, Any], tag_map: dict[str, int], tag_keys: bool
+) -> dict[str, Any]:
+    return {
+        str(tag_map[name]) if tag_keys else name: value
+        for name, value in fields.items()
+        if value is not None
+    }
+
+
 def encode_struct(
     fields: dict[str, Any],
     tag_map: dict[str, int],
     fabric_index: int,
     tag_keys: bool,
+    nested_tag_maps: dict[str, dict[str, int]] | None = None,
 ) -> dict[str, Any]:
     """Encode one struct as either camelCase or numeric TLV tag keys.
 
     ``fields`` is name→value (None values are dropped); ``tag_map`` is name→tag.
-    The fabric index is always included (tag 254 / ``fabricIndex``).
+    ``nested_tag_maps`` maps a field holding a list of structs (e.g. the ACL's
+    ``targets``) to that struct's name→tag map, so its items use the same key
+    style. The fabric index is always included (tag 254 / ``fabricIndex``).
     """
+    nested_tag_maps = nested_tag_maps or {}
     result: dict[str, Any] = {}
     for name, value in fields.items():
         if value is None:
             continue
+        if name in nested_tag_maps and isinstance(value, list):
+            value = [
+                _encode_fields(item, nested_tag_maps[name], tag_keys) for item in value
+            ]
         result[str(tag_map[name]) if tag_keys else name] = value
     fabric_key = str(FABRIC_INDEX_TAG) if tag_keys else FABRIC_INDEX_NAME
     result[fabric_key] = fabric_index
@@ -183,6 +201,7 @@ async def write_fabric_scoped_list(
     verify: Callable[[list[Any]], bool],
     *,
     read_entries: Callable[[], Any] | None = None,
+    nested_tag_maps: dict[str, dict[str, int]] | None = None,
     attempts: int = 5,
     delay: float = 1.5,
 ) -> tuple[bool, list[Any]]:
@@ -207,7 +226,10 @@ async def write_fabric_scoped_list(
     fabric_index = await current_fabric_index(client, node_id)
     last_readback: list[Any] = []
     for tag_keys in (False, True):
-        payload = [encode_struct(e, tag_map, fabric_index, tag_keys) for e in entries]
+        payload = [
+            encode_struct(e, tag_map, fabric_index, tag_keys, nested_tag_maps)
+            for e in entries
+        ]
         await client.write_attribute(
             node_id=node_id, attribute_path=attribute_path, value=payload
         )

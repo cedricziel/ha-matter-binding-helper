@@ -185,3 +185,29 @@ async def test_write_fails_when_never_persisted():
     )
     assert not ok
     assert last == []
+
+
+def test_encode_struct_encodes_nested_struct_lists_in_the_same_key_style():
+    tag_map = {"privilege": 1, "authMode": 2, "subjects": 3, "targets": 4}
+    nested = {"targets": {"cluster": 0, "endpoint": 1, "deviceType": 2}}
+    fields = {
+        "privilege": 3,
+        "authMode": 3,
+        "subjects": [1],
+        "targets": [{"cluster": 6, "endpoint": 1, "deviceType": None}],
+    }
+
+    assert encode_struct(fields, tag_map, 1, False, nested) == {
+        "privilege": 3,
+        "authMode": 3,
+        "subjects": [1],
+        "targets": [{"cluster": 6, "endpoint": 1}],
+        "fabricIndex": 1,
+    }
+    assert encode_struct(fields, tag_map, 1, True, nested) == {
+        "1": 3,
+        "2": 3,
+        "3": [1],
+        "4": [{"0": 6, "1": 1}],
+        "254": 1,
+    }
