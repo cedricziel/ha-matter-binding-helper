@@ -21,7 +21,6 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .const import (
     CONF_TELEMETRY_ENABLED,
-    DEFAULT_TELEMETRY_ENABLED,
     DOMAIN,
     PANEL_ICON,
     PANEL_NAME,
@@ -93,8 +92,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await api.async_setup(hass)
 
-    # Set up telemetry if enabled
-    if entry.options.get(CONF_TELEMETRY_ENABLED, DEFAULT_TELEMETRY_ENABLED):
+    # Set up telemetry if explicitly enabled. Entries without a recorded choice
+    # are treated (and recorded) as disabled; this runs before the update
+    # listener below is registered, so it doesn't trigger a reload.
+    from . import telemetry
+
+    telemetry.async_ensure_telemetry_choice(hass, entry)
+    if entry.options.get(CONF_TELEMETRY_ENABLED, False):
         await _async_setup_telemetry(hass, entry)
 
     # Register services

@@ -8,7 +8,7 @@
       },
       "telemetry": {
         "title": "Help Improve Matter Compatibility",
-        "description": "Share anonymized device information to help build a database of Matter device capabilities. This data helps suggest compatible binding targets and improves the integration for everyone.\n\n**What we collect:**\n- Vendor and product information (manufacturer names, model IDs)\n- Device capabilities (supported clusters, device types)\n- Hardware/software versions\n\n**What we never collect:**\n- Device names or labels you've assigned\n- Room/area information\n- Any personally identifiable information",
+        "description": "Share anonymized device information to help build a database of Matter device capabilities. This data helps suggest compatible binding targets and improves the integration for everyone.\n\nIf enabled, a report is sent to matter-survey.org a few minutes after each Home Assistant start and then weekly. You can turn this off at any time in the integration options.\n\n**What we collect:**\n- Vendor and product information (manufacturer names, model IDs)\n- Device capabilities (supported clusters, features, attributes and commands, device types)\n- Hardware/software versions\n- A random installation ID, used only to avoid counting the same installation twice\n\n**What we never collect:**\n- Device names or labels you've assigned\n- Room/area information\n- Any personally identifiable information",
         "data": {
           "telemetry_enabled": "Share anonymized device data"
         },

@@ -6,7 +6,9 @@ DOMAIN = "matter_binding_helper"
 CONF_DEMO_MODE = "demo_mode"
 DEFAULT_DEMO_MODE = False
 CONF_TELEMETRY_ENABLED = "telemetry_enabled"
-DEFAULT_TELEMETRY_ENABLED = True  # Opt-out model: enabled by default
+# Pre-selected value of the setup form's opt-in checkbox only. Entries without
+# an explicit choice are treated as disabled (see telemetry.is_telemetry_enabled).
+DEFAULT_TELEMETRY_ENABLED = True
 # Optional override: connect directly to this Matter server WebSocket URL instead
 # of using Home Assistant's Matter integration client (issue #61). Empty = use HA.
 CONF_MATTER_SERVER_URL = "matter_server_url"
