@@ -106,6 +106,11 @@ export class MatterBindingPanel extends LitElement {
   @state() private _bulkRepairResult: ProvisionACLForBindingsResponse | null = null;
   @state() private _showBulkRepairModal = false;
 
+  // Request bookkeeping for concurrent loads (non-reactive)
+  private _bindingsLoadSeq = 0;
+  private _overviewLoadPromise: Promise<void> | null = null;
+  private _overviewReloadQueued = false;
+
   // Operation progress state for blocking dialogs
   @state() private _operationProgress: OperationProgressState | null = null;
   // Set when the user cancels or closes a running operation; loops check it
@@ -243,13 +248,19 @@ export class MatterBindingPanel extends LitElement {
     if (!this._selectedSourceNode || !this._selectedSourceEndpoint) {
       return;
     }
+    // Only the most recent request may update the UI, so fast endpoint
+    // switching can't show a previous endpoint's bindings.
+    const seq = ++this._bindingsLoadSeq;
+    const nodeId = this._selectedSourceNode.node_id;
+    const endpointId = this._selectedSourceEndpoint.endpoint_id;
+    const isCurrent = () =>
+      seq === this._bindingsLoadSeq &&
+      this._selectedSourceNode?.node_id === nodeId &&
+      this._selectedSourceEndpoint?.endpoint_id === endpointId;
     this._loading = true;
     try {
-      const response = await api.listBindings(
-        this.hass,
-        this._selectedSourceNode.node_id,
-        this._selectedSourceEndpoint.endpoint_id
-      );
+      const response = await api.listBindings(this.hass, nodeId, endpointId);
+      if (!isCurrent()) return;
       this._bindings = response.bindings;
 
       // Load ACLs for target nodes (for permission checking)
@@ -263,9 +274,12 @@ export class MatterBindingPanel extends LitElement {
         Array.from(targetNodeIds).map((nodeId) => this._loadACLForNode(nodeId))
       ).catch((err) => console.error("Failed to load some target ACLs:", err));
     } catch (err) {
+      if (!isCurrent()) return;
       this._error = `Failed to load bindings: ${this._extractErrorMessage(err)}`;
     } finally {
-      this._loading = false;
+      if (seq === this._bindingsLoadSeq) {
+        this._loading = false;
+      }
     }
   }
 
@@ -431,7 +445,31 @@ export class MatterBindingPanel extends LitElement {
     `;
   }
 
-  private async _loadOverviewData(): Promise<void> {
+  /**
+   * Load overview data, coalescing overlapping requests: while a load is in
+   * flight, further calls queue a single re-run (which sees the latest nodes)
+   * and share its promise, so an older run can never overwrite a newer one.
+   */
+  private _loadOverviewData(): Promise<void> {
+    if (this._overviewLoadPromise) {
+      this._overviewReloadQueued = true;
+      return this._overviewLoadPromise;
+    }
+    const run = async () => {
+      try {
+        do {
+          this._overviewReloadQueued = false;
+          await this._fetchOverviewData();
+        } while (this._overviewReloadQueued);
+      } finally {
+        this._overviewLoadPromise = null;
+      }
+    };
+    this._overviewLoadPromise = run();
+    return this._overviewLoadPromise;
+  }
+
+  private async _fetchOverviewData(): Promise<void> {
     // Don't clear _error here: it may hold an unrelated error or an action
     // result (e.g. repair groups) that the user still needs to see.
     this._overviewLoading = true;
