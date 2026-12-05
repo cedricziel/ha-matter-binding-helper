@@ -27,7 +27,7 @@ services:
   # The image runs unprivileged and stores its data under STORAGE_PATH=/data.
   matter-server:
     container_name: matter-server
-    image: ghcr.io/matter-js/matterjs-server:1.0.0
+    image: ghcr.io/matter-js/matterjs-server:1.6.1
     volumes:
       - matter-server-js-data:/data
     environment:

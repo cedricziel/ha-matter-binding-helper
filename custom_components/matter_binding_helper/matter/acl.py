@@ -540,6 +540,11 @@ def acl_entry_to_dict(entry: ACLEntry) -> dict[str, Any]:
 # write_attribute fallback below (fabricIndex, tag 254, is added by wire.py).
 ACL_ENTRY_TAGS = {"privilege": 1, "authMode": 2, "subjects": 3, "targets": 4}
 ACL_TARGET_TAGS = {"cluster": 0, "endpoint": 1, "deviceType": 2}
+# Mandatory but nullable fields of both structs: they must be sent as null when
+# empty, or rs-matter cannot decode the entry and answers INVALID_ACTION (0x80).
+ACL_NULLABLE_FIELDS = frozenset(
+    {"subjects", "targets", "cluster", "endpoint", "deviceType"}
+)
 
 
 def _entry_auth_mode(entry: dict[str, Any]) -> Any:
@@ -644,6 +649,7 @@ async def _ensure_group_entries_written(
         ACL_ENTRY_TAGS,
         lambda entries: _acl_contains_group_entries(entries, wanted, fabric_index),
         nested_tag_maps={"targets": ACL_TARGET_TAGS},
+        nullable_fields=ACL_NULLABLE_FIELDS,
     )
     return ok
 

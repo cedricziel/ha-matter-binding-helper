@@ -140,12 +140,15 @@ def is_other_fabric(entry: Any, fabric_index: int | None) -> bool:
 
 
 def _encode_fields(
-    fields: dict[str, Any], tag_map: dict[str, int], tag_keys: bool
+    fields: dict[str, Any],
+    tag_map: dict[str, int],
+    tag_keys: bool,
+    nullable_fields: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     return {
         str(tag_map[name]) if tag_keys else name: value
         for name, value in fields.items()
-        if value is not None
+        if value is not None or name in nullable_fields
     }
 
 
@@ -155,10 +158,14 @@ def encode_struct(
     fabric_index: int,
     tag_keys: bool,
     nested_tag_maps: dict[str, dict[str, int]] | None = None,
+    nullable_fields: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """Encode one struct as either camelCase or numeric TLV tag keys.
 
-    ``fields`` is name→value (None values are dropped); ``tag_map`` is name→tag.
+    ``fields`` is name→value; ``tag_map`` is name→tag. None values are dropped
+    (optional fields), except for names in ``nullable_fields``: mandatory
+    nullable fields (e.g. the ACL entry's ``targets``) must be sent as null, or
+    the device cannot decode the struct and answers INVALID_ACTION.
     ``nested_tag_maps`` maps a field holding a list of structs (e.g. the ACL's
     ``targets``) to that struct's name→tag map, so its items use the same key
     style. The fabric index is always included (tag 254 / ``fabricIndex``).
@@ -166,11 +173,12 @@ def encode_struct(
     nested_tag_maps = nested_tag_maps or {}
     result: dict[str, Any] = {}
     for name, value in fields.items():
-        if value is None:
+        if value is None and name not in nullable_fields:
             continue
         if name in nested_tag_maps and isinstance(value, list):
             value = [
-                _encode_fields(item, nested_tag_maps[name], tag_keys) for item in value
+                _encode_fields(item, nested_tag_maps[name], tag_keys, nullable_fields)
+                for item in value
             ]
         result[str(tag_map[name]) if tag_keys else name] = value
     fabric_key = str(FABRIC_INDEX_TAG) if tag_keys else FABRIC_INDEX_NAME
@@ -192,6 +200,20 @@ def struct_field(entry: Any, name: str, tag: int) -> Any:
     return None
 
 
+def write_failure_statuses(result: Any) -> list[int]:
+    """Non-zero statuses in a write_attribute answer (``Status``/``status``)."""
+    statuses = []
+    for item in result if isinstance(result, list) else []:
+        status = None
+        if isinstance(item, dict):
+            status = item.get("Status", item.get("status"))
+        else:
+            status = getattr(item, "Status", getattr(item, "status", None))
+        if isinstance(status, int) and status != 0:
+            statuses.append(status)
+    return statuses
+
+
 async def write_fabric_scoped_list(
     client: Any,
     node_id: int,
@@ -202,6 +224,7 @@ async def write_fabric_scoped_list(
     *,
     read_entries: Callable[[], Any] | None = None,
     nested_tag_maps: dict[str, dict[str, int]] | None = None,
+    nullable_fields: frozenset[str] = frozenset(),
     attempts: int = 5,
     delay: float = 1.5,
 ) -> tuple[bool, list[Any]]:
@@ -227,12 +250,23 @@ async def write_fabric_scoped_list(
     last_readback: list[Any] = []
     for tag_keys in (False, True):
         payload = [
-            encode_struct(e, tag_map, fabric_index, tag_keys, nested_tag_maps)
+            encode_struct(
+                e, tag_map, fabric_index, tag_keys, nested_tag_maps, nullable_fields
+            )
             for e in entries
         ]
-        await client.write_attribute(
+        write_result = await client.write_attribute(
             node_id=node_id, attribute_path=attribute_path, value=payload
         )
+        failed = write_failure_statuses(write_result)
+        if failed:
+            _LOGGER.warning(
+                "write_fabric_scoped_list: %s on node %s answered status %s (%s keys)",
+                attribute_path,
+                node_id,
+                failed,
+                "tag" if tag_keys else "name",
+            )
         for _ in range(attempts):
             last_readback = await read()
             if verify(last_readback):
