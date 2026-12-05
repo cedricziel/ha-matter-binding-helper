@@ -76,6 +76,7 @@ WS_TYPE_PROVISION_ACL = f"{DOMAIN}/provision_acl"
 WS_TYPE_REMOVE_ACL = f"{DOMAIN}/remove_acl"
 WS_TYPE_PROVISION_ACL_FOR_BINDINGS = f"{DOMAIN}/provision_acl_for_bindings"
 WS_TYPE_REPAIR_GROUP_BINDINGS = f"{DOMAIN}/repair_group_bindings"
+WS_TYPE_CLEANUP_GROUP_KEYS = f"{DOMAIN}/cleanup_group_keys"
 WS_TYPE_CREATE_AUTOMATION = f"{DOMAIN}/create_automation"
 ATTR_ACL = 0  # ACL attribute ID
 
@@ -106,6 +107,10 @@ GROUP_KEY_SECURITY_POLICY_TRUST_FIRST = 0  # GroupKeySecurityPolicyEnum.kTrustFi
 GROUP_ID_BASE = 1
 # GroupKeyManagement attribute IDs
 ATTR_GROUP_KEY_MAP = 0  # GroupKeyMap (list of GroupId -> GroupKeySetID)
+ATTR_GROUP_TABLE = 1  # GroupTable (read-only: groupId, endpoints, groupName)
+# Interaction Model status codes relevant to group key management.
+IM_STATUS_RESOURCE_EXHAUSTED = 0x89  # 137: no free key-set / group slots
+IM_STATUS_NOT_FOUND = 0x8B  # 139: e.g. KeySetRemove on an unknown key set
 # OperationalCredentials.CurrentFabricIndex — the index of the accessing fabric on
 # the device. Fabric-scoped writes (GroupKeyMap, ACL, Binding) must carry this
 # index; python-matter-server/chip coerces a 0 to it, but matter.js does not, so

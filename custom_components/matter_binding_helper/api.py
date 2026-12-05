@@ -18,6 +18,7 @@ from .automation_generator import (
 )
 from .const import (
     WS_TYPE_ADD_TO_GROUP,
+    WS_TYPE_CLEANUP_GROUP_KEYS,
     WS_TYPE_CLEAR_SCHEDULE,
     WS_TYPE_CREATE_AUTOMATION,
     WS_TYPE_CREATE_BINDING,
@@ -68,6 +69,7 @@ async def async_setup(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_remove_acl)
     websocket_api.async_register_command(hass, ws_provision_acl_for_bindings)
     websocket_api.async_register_command(hass, ws_repair_group_bindings)
+    websocket_api.async_register_command(hass, ws_cleanup_group_keys)
     websocket_api.async_register_command(hass, ws_list_groups)
     websocket_api.async_register_command(hass, ws_create_group)
     websocket_api.async_register_command(hass, ws_delete_group)
@@ -1217,6 +1219,40 @@ async def ws_repair_group_bindings(
             "results": results,
             "total": len(results),
             "succeeded": sum(1 for r in results if r["success"]),
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_TYPE_CLEANUP_GROUP_KEYS,
+        vol.Optional("node_id"): vol.Coerce(int),
+    }
+)
+@websocket_api.async_response
+async def ws_cleanup_group_keys(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Remove stale group key material from one node (or all nodes).
+
+    Repairs devices that hit "Resource exhausted (code 137)" when joining a group
+    because earlier group removals leaked key sets (issue #323): drops GroupKeyMap
+    entries for groups that no longer exist and removes unreferenced key sets
+    (never the IPK, key set 0).
+    """
+    _LOGGER.info("ws_cleanup_group_keys called with: %s", msg)
+
+    results = await matter_client.cleanup_group_keys(hass, node_id=msg.get("node_id"))
+
+    connection.send_result(
+        msg["id"],
+        {
+            "success": all(r["success"] for r in results) if results else True,
+            "results": results,
+            "total": len(results),
+            "removed_key_sets": sum(len(r["removed_key_sets"]) for r in results),
         },
     )
 

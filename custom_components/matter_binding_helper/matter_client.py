@@ -61,6 +61,7 @@ from .matter.demo import (
 # Groups - group operations (not yet supported; honesty gate)
 from .matter.groups import (
     add_to_group,
+    cleanup_group_keys,
     create_group,
     delete_group,
     get_groups,
@@ -193,6 +194,7 @@ __all__ = [
     "create_group",
     "delete_group",
     "add_to_group",
+    "cleanup_group_keys",
     "remove_from_group",
     # Proprietary
     "get_proprietary_attributes",
