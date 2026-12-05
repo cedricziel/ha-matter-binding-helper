@@ -48,8 +48,15 @@ def _entry(subjects, *targets):
 
 async def _remove(current, **kwargs):
     """Run remove_acl_entry against ``current``; return the written list (or None)."""
-    write = AsyncMock(return_value=ACLProvisioningResult(success=True, message="ok"))
-    get = AsyncMock(return_value=current)
+    device_acl = list(current)
+
+    def _store(_hass, _node_id, entries):
+        # Persist like a device so remove_acl_entry's read-back sees the write.
+        device_acl[:] = [acl._parse_acl_entry(e) for e in entries]
+        return ACLProvisioningResult(success=True, message="ok")
+
+    write = AsyncMock(side_effect=_store)
+    get = AsyncMock(side_effect=lambda *_args, **_kwargs: list(device_acl))
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(acl, "get_acl", get)
         mp.setattr(acl, "write_acl", write)
