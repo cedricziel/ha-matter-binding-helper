@@ -8,7 +8,9 @@
   "dependencies": [
     "matter",
     "http",
-    "websocket_api"
+    "websocket_api",
+    "frontend",
+    "panel_custom"
   ],
   "documentation": "https://github.com/cedricziel/ha-matter-binding-helper",
   "iot_class": "local_push",
