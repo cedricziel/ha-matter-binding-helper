@@ -375,7 +375,7 @@ describe("DevicePanel", () => {
 
       await elementUpdated(element);
 
-      const { events, cleanup } = captureEvents(element, "entity-click");
+      const { events, cleanup } = captureEvents<{ entityId: string }>(element, "entity-click");
 
       const entityChip = queryShadow(element, ".entity-chip") as HTMLButtonElement;
       entityChip?.click();

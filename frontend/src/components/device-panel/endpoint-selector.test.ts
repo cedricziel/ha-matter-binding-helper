@@ -182,7 +182,7 @@ describe("EndpointSelector", () => {
         "endpoint-selected"
       );
 
-      const items = queryShadowAll(element, ".endpoint-item") as NodeListOf<HTMLElement>;
+      const items = queryShadowAll<HTMLElement>(element, ".endpoint-item");
       items[1]?.click(); // Click endpoint 1
 
       expect(events).toHaveLength(1);
@@ -205,7 +205,7 @@ describe("EndpointSelector", () => {
         "endpoint-selected"
       );
 
-      const items = queryShadowAll(element, ".endpoint-item") as NodeListOf<HTMLElement>;
+      const items = queryShadowAll<HTMLElement>(element, ".endpoint-item");
       items[2]?.click(); // Click endpoint 2
 
       expect(events).toHaveLength(1);
