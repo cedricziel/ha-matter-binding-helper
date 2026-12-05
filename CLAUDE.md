@@ -22,7 +22,7 @@ make restart           # Restart HA to pick up Python changes
 ```bash
 cd frontend && npm install    # Install dependencies
 cd frontend && npm run typecheck  # Type check with the TypeScript 7 compiler (tsc --noEmit)
-cd frontend && npm run build  # Type check + production build via esbuild (outputs to custom_components/.../frontend/)
+cd frontend && npm run build  # Type check + production build via rollup + rollup-plugin-esbuild (outputs to custom_components/.../frontend/)
 cd frontend && npm run watch  # Watch mode with auto-rebuild
 cd frontend && npm test       # Run vitest unit tests (watch mode)
 cd frontend && npm test -- --run  # Run tests once (CI mode)
@@ -31,7 +31,7 @@ cd frontend && npm test -- --run  # Run tests once (CI mode)
 ### Virtual Matter Devices (rs-matter)
 
 ```bash
-make devices-start     # Build and start real rs-matter devices
+make devices-start     # Build and start rs-matter devices (dimmable light + on/off switch)
 make devices-logs      # View device logs (includes QR commissioning code)
 make devices-reset     # Reset device state (requires re-commissioning)
 make devices-commission CODE=<pairing-code>  # Commission device to Matter server
@@ -44,6 +44,11 @@ make test-integration  # Run pytest tests with testcontainers (isolated Docker e
 ```
 
 Tests use testcontainers to automatically spin up Home Assistant and Matter server containers. Demo mode is enabled for predictable test data.
+
+```bash
+.venv/bin/python -m pytest tests/unit -v   # Fast unit tests (mocked HA, no Docker)
+make test-e2e                              # Real-device e2e tests (Linux / host networking only)
+```
 
 To run a single test:
 ```bash
@@ -73,9 +78,18 @@ The `matter.sh` script connects to a real HA instance via WebSocket (credentials
 ### Backend (Python - Home Assistant Integration)
 
 - **`__init__.py`**: Integration setup, registers panel and WebSocket API
-- **`api.py`**: WebSocket command handlers (list_nodes, list_bindings, create_binding, delete_binding, debug endpoints)
-- **`matter_client.py`**: Interface to python-matter-server, reads/writes binding cluster attributes. Includes demo mode with mock data.
+- **`api.py`**: WebSocket command handlers (list_nodes, list_bindings, create_binding, delete_binding, groups, debug endpoints)
 - **`config_flow.py`**: Setup wizard and options flow (includes demo mode toggle)
+- **`matter_client.py`**: Backwards-compatible facade that only re-exports the public API of the `matter/` package
+- **`matter/`**: The actual Matter logic, split into focused modules:
+  - `client.py` (client protocol/factory), `connection.py` (optional direct Matter server connection), `wire.py` (wire-format helpers for fabric-scoped list attributes across Matter server backends)
+  - `nodes.py` (node discovery/info), `bindings.py` (Binding cluster CRUD), `acl.py` (ACL read/write/provisioning)
+  - `groups.py`, `group_keys.py`, `group_store.py`, `group_entities.py` (groupcast groups, key provisioning, persistence, group entity logic)
+  - `thermostat.py`, `proprietary.py` (thermostat schedules, vendor-specific attributes)
+  - `ha_registry.py` (HA device/entity/area registry bridge), `models.py` (data classes), `demo.py` (demo mode mock data), `utils.py`
+- **`light.py`, `switch.py`, `group_entity.py`**: Group entity platforms; **`sensor.py`, `proprietary_sensors.py`**: sensor platforms
+- **`automation_generator.py`**: Generates HA automations from Matter device data
+- **`telemetry.py`**: Optional anonymous telemetry submission (see below)
 
 ### Frontend (TypeScript/Lit)
 
@@ -86,17 +100,20 @@ The `matter.sh` script connects to a real HA instance via WebSocket (credentials
 
 ### Virtual Devices (Rust - rs-matter)
 
-- **`devices/rust-device/`**: Real Matter devices using rs-matter library
+- **`devices/rust-device/`**: Real Matter devices using rs-matter library (`devices/docker-compose.yml` runs both binaries for `make devices-*`; the root compose file also has them under the `devices` profile)
 - **Binaries**: `dimmable_light` (On/Off + Level Control + Binding), `on_off_switch` (Binding only)
 - Devices can be commissioned to the Matter server and controlled via HA
 - Environment variables: `MATTER_DISCRIMINATOR`, `MATTER_PASSCODE`, `MATTER_PORT`, `MATTER_DEVICE_NAME`
 
 ### Integration Tests
 
+- **`tests/unit/`**: Unit tests for the `matter/` package with mocked `homeassistant` modules (no Docker)
+- **`tests/e2e/`**: Real commissioning of the rs-matter devices (host networking, Linux only)
 - **`tests/conftest.py`**: Testcontainers fixtures (HA, Matter server), HABootstrapper for automated onboarding
 - **`tests/test_nodes.py`**: Node discovery tests
 - **`tests/test_bindings.py`**: Binding CRUD tests
 - **`tests/test_acl.py`**: ACL verification tests
+- **`tests/test_groups.py`**: Group tests
 
 ## Key Technical Details
 
@@ -145,36 +162,6 @@ Enable via Settings → Devices & Services → Matter Binding Helper → Configu
 - `dimmable-light`: rs-matter dimmable light on port 5540 (discriminator 3840)
 - `on-off-switch`: rs-matter on/off switch on port 5541 (discriminator 3841)
 
-## Matter Survey (matter-survey.org)
+## Telemetry (matter-survey.org)
 
-A Symfony 7 microframework app for collecting anonymous Matter device telemetry from the Home Assistant integration.
-
-### Local Development
-
-```bash
-make survey-serve      # Start local dev server at http://localhost:8080
-```
-
-### Deployment
-
-```bash
-make survey-deploy     # Deploy via rsync + SSH, runs composer on server
-```
-
-Requires `.env` with `SFTP_USER`, `SFTP_HOST`, `SFTP_PATH`.
-
-### Architecture
-
-- **Framework**: Symfony 7 with MicroKernelTrait
-- **Database**: SQLite at `data/matter-survey.db`
-- **Templates**: Twig
-- **Key files**:
-  - `matter-survey/src/Controller/DeviceController.php` - Web UI routes
-  - `matter-survey/src/Controller/ApiController.php` - `/api/submit` endpoint
-  - `matter-survey/src/Service/TelemetryService.php` - Processes telemetry submissions
-  - `matter-survey/src/Service/MatterRegistry.php` - Device/cluster type lookups
-  - `matter-survey/config/packages/` - Symfony bundle configs (rate limiter, CORS, cache)
-
-### Telemetry Integration
-
-The HA integration sends telemetry to `https://matter-survey.org/api/submit`. URL configured in `custom_components/matter_binding_helper/const.py` as `TELEMETRY_URL`.
+The HA integration can send anonymous device telemetry to `https://matter-survey.org/api/submit` (`telemetry.py`). The URL is configured in `custom_components/matter_binding_helper/const.py` as `TELEMETRY_URL`. The matter-survey.org service itself is maintained outside this repository.

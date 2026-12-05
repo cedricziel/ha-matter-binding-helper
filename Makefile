@@ -1,4 +1,4 @@
-.PHONY: help start stop restart logs frontend-build frontend-watch clean devices-start devices-stop devices-logs devices-reset devices-build survey-install survey-deploy survey-serve venv lint format test test-integration
+.PHONY: help start stop restart logs frontend-build frontend-watch clean devices-start devices-stop devices-logs devices-reset devices-build venv lint format test test-integration
 
 # Python virtual environment
 VENV := .venv
@@ -90,7 +90,7 @@ shell: ## Open a shell in the HA container
 devices-start: ## Build and start Matter test devices
 	cd devices && docker compose up -d --build
 	@echo ""
-	@echo "Matter device starting..."
+	@echo "Matter devices starting..."
 	@echo "Check logs for QR code: make devices-logs"
 
 devices-stop: ## Stop Matter test devices
@@ -142,42 +142,3 @@ devices-commission: ## Commission a Matter device (usage: make devices-commissio
 		exit 1; \
 	fi
 	docker exec matter-server python3 /scripts/commission-device.py $(CODE)
-
-# Matter Survey (matter-survey.org)
-survey-install: ## Install Matter Survey PHP dependencies
-	cd matter-survey && composer install --no-dev --optimize-autoloader
-
-survey-serve: ## Start local Matter Survey dev server
-	cd matter-survey && php -S localhost:8080 -t public public/router.php
-
-survey-deploy: ## Deploy Matter Survey via rsync + SSH composer
-	@if [ -f .env ]; then \
-		export $$(grep -v '^#' .env | xargs); \
-		echo "Deploying to $$SFTP_USER@$$SFTP_HOST:$$SFTP_PATH..."; \
-		echo "Syncing files with rsync..."; \
-		rsync -avz --delete \
-			--exclude '.git/' \
-			--exclude '.gitignore' \
-			--exclude '.env' \
-			--exclude 'vendor/' \
-			--exclude 'var/cache/*' \
-			--exclude 'var/log/*' \
-			--exclude 'data/*.db' \
-			matter-survey/ $$SFTP_USER@$$SFTP_HOST:$$SFTP_PATH/; \
-		echo "Copying .env.prod to .env on server..."; \
-		ssh $$SFTP_USER@$$SFTP_HOST "cp $$SFTP_PATH/.env.prod $$SFTP_PATH/.env"; \
-		echo "Running composer install on server..."; \
-		ssh $$SFTP_USER@$$SFTP_HOST "cd $$SFTP_PATH && composer install --no-dev --optimize-autoloader"; \
-		echo "Fixing permissions..."; \
-		ssh $$SFTP_USER@$$SFTP_HOST "\
-			chmod 755 $$SFTP_PATH/public && \
-			chmod 644 $$SFTP_PATH/public/.htaccess && \
-			chmod 644 $$SFTP_PATH/public/index.php && \
-			chmod -R 777 $$SFTP_PATH/var && \
-			chmod 755 $$SFTP_PATH/data && \
-			touch $$SFTP_PATH/data/.gitkeep"; \
-		echo "Deployment complete!"; \
-	else \
-		echo "Error: .env file not found. Create it with SFTP_USER, SFTP_HOST, SFTP_PATH"; \
-		exit 1; \
-	fi
