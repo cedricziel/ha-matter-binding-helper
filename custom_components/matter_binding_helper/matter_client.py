@@ -12,7 +12,12 @@ Module structure:
 - matter/bindings.py: Binding CRUD operations
 - matter/acl.py: Access Control List operations
 - matter/thermostat.py: Thermostat schedule operations
-- matter/groups.py: Group operations (not yet supported; honesty gate)
+- matter/groups.py: Group operations (demo store or real fabric provisioning)
+- matter/group_keys.py: Group Key Management provisioning
+- matter/group_store.py: Persistent group/group-key registry
+- matter/group_entities.py: Logic behind the Matter group entities
+- matter/wire.py: Wire-format helpers for fabric-scoped list writes
+- matter/connection.py: Optional direct Matter server connection
 - matter/proprietary.py: Proprietary attribute operations
 - matter/ha_registry.py: Home Assistant registry integration
 - matter/utils.py: Error handling and utilities
@@ -58,7 +63,7 @@ from .matter.demo import (
     is_demo_mode,
 )
 
-# Groups - group operations (not yet supported; honesty gate)
+# Groups - group operations
 from .matter.groups import (
     add_to_group,
     cleanup_group_keys,

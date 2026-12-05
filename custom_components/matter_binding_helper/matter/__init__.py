@@ -8,7 +8,7 @@ This package provides modular access to Matter device operations:
 - bindings: Binding CRUD operations
 - acl: Access Control List operations
 - thermostat: Thermostat schedule operations
-- groups: Group operations (stubs)
+- groups: Group operations (demo store or real fabric provisioning)
 - proprietary: Proprietary attribute operations
 - ha_registry: Home Assistant registry integration
 - utils: Error handling and utilities
