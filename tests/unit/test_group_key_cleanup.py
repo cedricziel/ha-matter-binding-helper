@@ -278,3 +278,22 @@ async def test_cleanup_without_live_groups_only_removes_orphans(hass, fake):
     assert summary["removed_key_sets"] == [0x101]
     assert fake.key_sets[NODE] == {0, 0x100}
     assert fake.group_key_map(NODE) == [(5, 0x100)]
+
+
+@pytest.mark.asyncio
+async def test_cleanup_never_touches_other_tools_key_material(hass, fake):
+    """Groups/key sets outside our reserved block belong to other controllers."""
+    await create_group(hass, 1, "Lights")
+    assert (await add_to_group(hass, 1, NODE, 1)).success
+    # Another tool's group 7 on key set 0x1A1 (outside 0x0100-0x0FFF), plus an
+    # unreferenced foreign key set 0x2000 it may be about to map.
+    fake.key_sets[NODE] |= {0x1A1 + 0x1000, 0x2000}
+    fake.set_group_key_map(NODE, [(1, 0x100), (7, 0x1A1 + 0x1000)])
+
+    results = await cleanup_group_keys(hass)
+
+    by_node = {r["node_id"]: r for r in results}
+    assert by_node[NODE]["removed_groups"] == []
+    assert by_node[NODE]["removed_key_sets"] == []
+    assert fake.group_key_map(NODE) == [(1, 0x100), (7, 0x1A1 + 0x1000)]
+    assert {0x1A1 + 0x1000, 0x2000} <= fake.key_sets[NODE]

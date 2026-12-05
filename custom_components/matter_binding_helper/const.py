@@ -101,6 +101,12 @@ ACL_VERIFY_INTERVAL = 2  # seconds
 # Group key set 0 is the reserved Identity Protection Key (IPK); application
 # group key sets are allocated from this base upward.
 GROUP_KEY_SET_BASE = 0x0100
+# Key set ids in this block are reserved for (allocated sequentially by) this
+# integration. Cleanup only ever touches key material in this block, so groups
+# and keys created by other tools on the same fabric are left alone. It's a
+# fixed block rather than "ids allocated so far" so that key sets leaked before
+# a reinstall (which resets the allocator) can still be reclaimed.
+GROUP_KEY_SET_OWNED_RANGE = range(GROUP_KEY_SET_BASE, 0x1000)
 GROUP_KEY_SECURITY_POLICY_TRUST_FIRST = 0  # GroupKeySecurityPolicyEnum.kTrustFirst
 # Group ids are auto-allocated from this base. Matter reserves group id 0 ("all
 # groups"); the application range is 0x0001-0xFFF7.

@@ -25,6 +25,7 @@ from ..const import (
     CLUSTER_GROUP_KEY_MANAGEMENT,
     GROUP_EPOCH_START_TIME,
     GROUP_KEY_SECURITY_POLICY_TRUST_FIRST,
+    GROUP_KEY_SET_OWNED_RANGE,
     IM_STATUS_NOT_FOUND,
     IM_STATUS_RESOURCE_EXHAUSTED,
 )
@@ -101,17 +102,24 @@ def parse_group_key_map(existing: list[Any] | None) -> list[dict[str, int]]:
 
 
 def removable_key_sets(
-    candidates: set[int] | list[int], remaining_map: list[dict[str, int]]
+    candidates: set[int] | list[int],
+    remaining_map: list[dict[str, int]],
+    owned: range | set[int] | None = None,
 ) -> list[int]:
     """Key sets from ``candidates`` that no remaining GroupKeyMap entry uses.
 
     A key set may be shared by several groups (GroupKeyMap is many-to-one), so a
     key set is only safe to remove once nothing references it. The IPK (0) is
-    never removable.
+    never removable. If ``owned`` is given, only key sets this integration
+    allocated are eligible, so other tools' key material is left alone.
     """
     referenced = {e["groupKeySetID"] for e in remaining_map}
     return sorted(
-        ks for ks in set(candidates) if ks != IPK_KEY_SET_ID and ks not in referenced
+        ks
+        for ks in set(candidates)
+        if ks != IPK_KEY_SET_ID
+        and ks not in referenced
+        and (owned is None or ks in owned)
     )
 
 
@@ -375,6 +383,10 @@ async def cleanup_stale_group_keys(
     2. ``KeySetRemove`` every key set (except the IPK, 0) that no remaining
        GroupKeyMap entry references.
 
+    Only key material in this integration's reserved key set block
+    (GROUP_KEY_SET_OWNED_RANGE) is touched: GroupKeyMap entries and key sets created by
+    other tools on the same fabric are always kept.
+
     Returns a summary dict (``success``, ``removed_groups``, ``removed_key_sets``,
     ``errors``). Only the accessing fabric is visible/affected.
     """
@@ -395,13 +407,16 @@ async def cleanup_stale_group_keys(
         return summary
 
     try:
+        owned = GROUP_KEY_SET_OWNED_RANGE
+
         current = await _read_group_key_map(client, node_id)
         remaining = current
         if live_groups is not None:
             remaining = [
                 e
                 for e in current
-                if live_groups.get(e["groupId"]) == e["groupKeySetID"]
+                if e["groupKeySetID"] not in owned
+                or live_groups.get(e["groupId"]) == e["groupKeySetID"]
             ]
             dead_groups = sorted(
                 {e["groupId"] for e in current}
@@ -435,7 +450,7 @@ async def cleanup_stale_group_keys(
             return summary
 
         removed, errors = await _remove_key_sets(
-            client, node_id, removable_key_sets(indices, remaining)
+            client, node_id, removable_key_sets(indices, remaining, owned)
         )
         summary["removed_key_sets"] = removed
         summary["errors"].extend(errors)
