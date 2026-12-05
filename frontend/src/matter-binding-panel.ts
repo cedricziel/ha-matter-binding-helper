@@ -108,6 +108,9 @@ export class MatterBindingPanel extends LitElement {
 
   // Operation progress state for blocking dialogs
   @state() private _operationProgress: OperationProgressState | null = null;
+  // Set when the user cancels or closes a running operation; loops check it
+  // to stop issuing further device writes.
+  private _operationAborted = false;
 
   // Automation creation dialog state
   @state() private _showAutomationDialog = false;
@@ -146,6 +149,7 @@ export class MatterBindingPanel extends LitElement {
   }
 
   private _closeOperationProgress(): void {
+    this._operationAborted = true;
     this._operationProgress = null;
     // Reload data after operation completes
     this._loadOverviewData();
@@ -173,6 +177,7 @@ export class MatterBindingPanel extends LitElement {
 
   private _cancelOperation(): void {
     if (!this._operationProgress) return;
+    this._operationAborted = true;
 
     // Mark remaining pending steps as skipped
     const newSteps = this._operationProgress.steps.map((step) =>
@@ -2611,6 +2616,7 @@ export class MatterBindingPanel extends LitElement {
     });
 
     // Initialize progress state
+    this._operationAborted = false;
     this._operationProgress = {
       title: `Repairing ${bindingsToRepair.length} ACL Permission${bindingsToRepair.length !== 1 ? "s" : ""}`,
       steps,
@@ -2621,9 +2627,9 @@ export class MatterBindingPanel extends LitElement {
 
     // Repair each binding sequentially to avoid overwhelming devices
     for (let i = 0; i < bindingsToRepair.length; i++) {
-      // Check if cancelled
-      if (this._operationProgress?.steps[i]?.status === "skipped") {
-        continue;
+      // Stop if the user cancelled or closed the dialog
+      if (this._operationAborted) {
+        break;
       }
 
       const bindingCtx = bindingsToRepair[i];
@@ -2658,8 +2664,10 @@ export class MatterBindingPanel extends LitElement {
     // Invalidate all ACL caches
     this._targetACLCache = new Map();
 
-    // Mark as completed
-    this._operationProgress = { ...this._operationProgress!, completed: true, canCancel: false };
+    // Mark as completed (cancel already did; never reopen a closed dialog)
+    if (this._operationProgress && !this._operationAborted) {
+      this._operationProgress = { ...this._operationProgress, completed: true, canCancel: false };
+    }
   }
 
   private _closeBulkRepairModal(): void {
