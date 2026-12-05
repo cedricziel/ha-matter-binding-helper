@@ -23,7 +23,7 @@
     "@vitest/ui": "^5.1.2",
     "esbuild": "^0.28.2",
     "eslint": "^10.11.0",
-    "happy-dom": "^20.14.0",
+    "happy-dom": "^21.0.4",
     "prettier": "^3.10.1",
     "rollup": "^4.64.10",
     "rollup-plugin-esbuild": "^6.2.1",
