@@ -481,9 +481,20 @@ export class DevicePanel extends LitElement {
 
     // Check if source node has operate permission on target
     const sourceNodeId = this.node.node_id;
-    // Only CASE entries name nodes; Group-auth subjects are group IDs.
-    const hasPermission = targetAcls.some((acl) =>
-      aclEntryGrantsNode(acl, sourceNodeId, ACL_PRIVILEGE_OPERATE)
+    // Only CASE entries name nodes; Group-auth subjects are group IDs. The
+    // entry must also cover this binding's endpoint and cluster: an Operate
+    // grant scoped to another cluster doesn't permit this binding. (A wildcard
+    // binding, cluster null, needs an any-cluster target.)
+    const hasPermission = targetAcls.some(
+      (acl) =>
+        aclEntryGrantsNode(acl, sourceNodeId, ACL_PRIVILEGE_OPERATE) &&
+        (!acl.targets ||
+          acl.targets.length === 0 ||
+          acl.targets.some(
+            (t) =>
+              (t.endpoint === null || t.endpoint === binding.target_endpoint_id) &&
+              (t.cluster === null || t.cluster === binding.cluster_id)
+          ))
     );
 
     return {

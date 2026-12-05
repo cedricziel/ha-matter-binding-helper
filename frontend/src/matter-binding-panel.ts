@@ -188,6 +188,10 @@ export class MatterBindingPanel extends LitElement {
   }
 
   protected firstUpdated(): void {
+    // Group names resolve Group-auth ACL subjects; load them up front (quietly,
+    // in the background) so ACLs don't show "Group <id>" until the Groups tab
+    // has been opened.
+    void this._loadGroupsQuietly();
     this._loadNodes().then(() => {
       // Load overview data after nodes are loaded
       if (this._activeTab === "overview") {
@@ -236,6 +240,16 @@ export class MatterBindingPanel extends LitElement {
       this._error = `Failed to load bindings: ${this._extractErrorMessage(err)}`;
     } finally {
       this._loading = false;
+    }
+  }
+
+  private async _loadGroupsQuietly(): Promise<void> {
+    try {
+      const response = await api.listGroups(this.hass);
+      this._groups = response.groups;
+    } catch (err) {
+      // Non-fatal: ACL subjects fall back to "Group <id>".
+      console.warn("Failed to preload groups:", err);
     }
   }
 
