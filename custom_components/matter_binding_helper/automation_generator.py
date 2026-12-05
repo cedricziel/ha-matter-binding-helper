@@ -7,6 +7,7 @@ combinations that can't use direct bindings.
 from __future__ import annotations
 
 import logging
+import threading
 import uuid
 from dataclasses import dataclass
 from enum import Enum
@@ -395,8 +396,20 @@ async def create_automation(
         return False, None, f"Failed to create automation: {err}"
 
 
+# Serializes the automations.yaml read-modify-write: executor jobs run in
+# parallel threads, so two concurrent creates could otherwise both read the same
+# file and the second write would drop the first automation.
+_YAML_WRITE_LOCK = threading.Lock()
+
+
 def _append_automation_to_yaml(yaml_path: str, config: dict[str, Any]) -> None:
     """Append an automation to automations.yaml (blocking; run in executor)."""
+    with _YAML_WRITE_LOCK:
+        _append_automation_to_yaml_locked(yaml_path, config)
+
+
+def _append_automation_to_yaml_locked(yaml_path: str, config: dict[str, Any]) -> None:
+    """Read-modify-write automations.yaml; caller holds ``_YAML_WRITE_LOCK``."""
     import os
 
     import yaml
