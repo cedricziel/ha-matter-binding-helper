@@ -11,6 +11,11 @@ integration via the direct-connection slot:
 reads snake_case (``auth_mode`` / target ``device_type``) and rejects an entry
 with CONSTRAINT_ERROR when those keys are absent — exactly the divergence the
 dual-key fix targets.
+
+``self_acl_filter=True`` mimics matterjs-server >= 1.6: ``set_acl_entry`` strips
+every subject equal to the target node's own id (its "self-ACL" filter, which
+ignores the auth mode, so it also hits a Group entry whose group id equals the
+node id), drops entries left without subjects, and still reports success.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ INVALID_COMMAND = 0x85  # 133
 UNSUPPORTED_ACCESS = 0x7E  # 126
 
 GROUP_KEY_MAP_PATH = "0/63/0"
+ACL_PATH = "0/31/0"
 GROUP_TABLE_PATH = "0/63/1"
 
 
@@ -95,8 +101,11 @@ class FakeMatterClient:
         backend: str = "python",
         node_ids: tuple[int, ...] = (1,),
         fabric_index: int = 1,
+        self_acl_filter: bool = False,
     ) -> None:
         self.backend = backend
+        self.self_acl_filter = self_acl_filter
+        self.acl_attribute_writes: list[tuple[int, list[dict[str, Any]]]] = []
         self.fabric = fabric_index
         self._nodes = [FakeNode(n) for n in node_ids]
         self.attrs: dict[tuple[int, str], Any] = {}
@@ -131,7 +140,46 @@ class FakeMatterClient:
         return {attribute_path: self.attrs.get((node_id, attribute_path), [])}
 
     async def write_attribute(self, node_id: int, attribute_path: str, value: Any):
+        if attribute_path == ACL_PATH:
+            self._write_acl_attribute(node_id, value)
+            return
         self.attrs[(node_id, attribute_path)] = value
+
+    def _write_acl_attribute(self, node_id: int, value: list[dict[str, Any]]) -> None:
+        """Generic write of the fabric-scoped ACL list (camelCase or TLV tags).
+
+        Like a device, an entry must carry the accessing fabric's index; the
+        written list replaces this fabric's ACL. No self-ACL filter applies here.
+        """
+        self.acl_attribute_writes.append((node_id, value))
+        entries = []
+        for raw in value:
+            fabric = raw.get("fabricIndex", raw.get("254"))
+            if fabric != self.fabric:
+                raise FakeStatusError(CONSTRAINT_ERROR, "Constraint error")
+            auth_mode = raw.get("authMode", raw.get("2"))
+            targets = raw.get("targets", raw.get("4"))
+            entries.append(
+                {
+                    "privilege": raw.get("privilege", raw.get("1")),
+                    "authMode": auth_mode,
+                    "auth_mode": auth_mode,
+                    "subjects": raw.get("subjects", raw.get("3")),
+                    "targets": [
+                        {
+                            "cluster": t.get("cluster", t.get("0")),
+                            "endpoint": t.get("endpoint", t.get("1")),
+                            "deviceType": t.get("deviceType", t.get("2")),
+                            "device_type": t.get("deviceType", t.get("2")),
+                        }
+                        for t in targets
+                    ]
+                    if targets
+                    else None,
+                    "fabricIndex": fabric,
+                }
+            )
+        self.acl[node_id] = entries
 
     def group_key_map(self, node_id: int) -> list[tuple[int, int]]:
         """The node's GroupKeyMap as (groupId, groupKeySetID) pairs."""
@@ -204,8 +252,26 @@ class FakeMatterClient:
             if status == 0:
                 normalized.append(entry)
         if all(r["Status"] == 0 for r in results):
+            if self.self_acl_filter:
+                normalized = self._strip_self_subjects(node_id, normalized)
             self.acl[node_id] = normalized
         return results
+
+    @staticmethod
+    def _strip_self_subjects(
+        node_id: int, entries: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """matterjs-server >= 1.6 setAclEntry: drop subjects equal to node_id."""
+        kept = []
+        for entry in entries:
+            subjects = entry.get("subjects")
+            if not subjects:
+                kept.append(entry)
+                continue
+            remaining = [s for s in subjects if int(s) != node_id]
+            if remaining:
+                kept.append({**entry, "subjects": remaining})
+        return kept
 
     def _acl_status(self, entry: dict[str, Any]) -> int:
         if self.backend == "matterjs":
