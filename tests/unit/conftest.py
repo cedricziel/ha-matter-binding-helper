@@ -250,4 +250,5 @@ except ImportError:
     aiohttp_mock = _create_mock_module("aiohttp")
     aiohttp_mock.ClientError = type("ClientError", (Exception,), {})
     aiohttp_mock.ClientTimeout = MagicMock
+    aiohttp_mock.ClientSession = MagicMock
     sys.modules["aiohttp"] = aiohttp_mock

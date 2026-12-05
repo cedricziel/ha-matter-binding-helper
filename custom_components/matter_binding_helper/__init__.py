@@ -225,7 +225,7 @@ async def _async_register_services(hass: HomeAssistant) -> None:
             device_count,
         )
 
-        success = await telemetry.send_telemetry(hass)
+        success = await telemetry.send_telemetry(hass, data)
 
         return {
             "success": success,

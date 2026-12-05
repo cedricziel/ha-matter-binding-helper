@@ -9,6 +9,7 @@ from typing import Any
 
 import aiohttp
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     ATTR_ACCEPTED_COMMAND_LIST,
@@ -317,8 +318,13 @@ async def collect_survey_data(hass: HomeAssistant) -> dict[str, Any]:
     }
 
 
-async def send_telemetry(hass: HomeAssistant) -> bool:
+async def send_telemetry(
+    hass: HomeAssistant, data: dict[str, Any] | None = None
+) -> bool:
     """Send anonymized telemetry data to the Matter Survey service.
+
+    ``data`` is survey data already gathered by ``collect_survey_data``; it is
+    collected here when not given.
 
     Returns True if successful, False otherwise.
     """
@@ -330,8 +336,8 @@ async def send_telemetry(hass: HomeAssistant) -> bool:
         return False
 
     try:
-        _LOGGER.debug("Collecting survey data...")
-        data = await collect_survey_data(hass)
+        if data is None:
+            data = await collect_survey_data(hass)
 
         _LOGGER.debug(
             "Collected data: installation_id=%s, device_count=%d",
@@ -349,8 +355,8 @@ async def send_telemetry(hass: HomeAssistant) -> bool:
             TELEMETRY_URL,
         )
 
+        session = async_get_clientsession(hass)
         async with (
-            aiohttp.ClientSession() as session,
             session.post(
                 TELEMETRY_URL,
                 json=data,
