@@ -64,72 +64,76 @@ def _log_binding_read_failure(node_id: int, endpoint_id: int, err: Exception) ->
     )
 
 
-async def get_bindings(
+class BindingReadError(Exception):
+    """Raised when a node endpoint's Binding list cannot be read."""
+
+
+async def read_bindings_strict(
     hass: HomeAssistant, node_id: int, endpoint_id: int
 ) -> list[BindingEntry]:
-    """Get bindings for a specific node endpoint."""
-    # Check for demo mode first
+    """Read bindings for a node endpoint, raising BindingReadError on failure.
+
+    Unlike get_bindings (lenient, for display), a failed read is never reported
+    as "no bindings". Use this before a read-modify-write of the Binding list,
+    where mistaking a failed read for an empty list would erase every binding.
+    """
     if is_demo_mode(hass):
-        _LOGGER.debug(
-            "Demo mode enabled, returning demo bindings for node %s endpoint %s",
-            node_id,
-            endpoint_id,
-        )
         return get_demo_bindings(node_id, endpoint_id)
 
     client = get_client(hass)
     if not client:
-        _LOGGER.warning("get_bindings: Matter client not available")
-        return []
+        raise BindingReadError("Matter client not available")
 
-    bindings = []
-    try:
-        # First, try to get bindings from node's cached endpoint data
-        bindings_from_cache = _get_bindings_from_node_cache(
-            client, node_id, endpoint_id
-        )
-        if bindings_from_cache is not None:
-            _LOGGER.debug(
-                "get_bindings: Found %d bindings from node cache for node %s ep %s",
-                len(bindings_from_cache),
-                node_id,
-                endpoint_id,
-            )
-            _failed_binding_reads.discard((node_id, endpoint_id))
-            return bindings_from_cache
-
-        # Fall back to reading via read_attribute API
+    # First, try to get bindings from node's cached endpoint data
+    bindings_from_cache = _get_bindings_from_node_cache(client, node_id, endpoint_id)
+    if bindings_from_cache is not None:
         _LOGGER.debug(
-            "get_bindings: No cached bindings, trying read_attribute for node %s ep %s",
+            "read_bindings: Found %d bindings from node cache for node %s ep %s",
+            len(bindings_from_cache),
             node_id,
             endpoint_id,
         )
-        attribute_path = f"{endpoint_id}/{CLUSTER_BINDING}/0"
-        _LOGGER.debug(
-            "get_bindings: Calling read_attribute with path: %s", attribute_path
-        )
+        return bindings_from_cache
 
+    # Fall back to reading via read_attribute API
+    attribute_path = f"{endpoint_id}/{CLUSTER_BINDING}/0"
+    _LOGGER.debug("read_bindings: Calling read_attribute with path: %s", attribute_path)
+    try:
         result = await client.read_attribute(
             node_id=node_id,
             attribute_path=attribute_path,
         )
+    except Exception as err:  # any SDK error is a failed read
+        raise BindingReadError(str(err)) from err
 
-        _LOGGER.debug(
-            "get_bindings: read_attribute returned type=%s, value=%s",
-            type(result).__name__,
-            result,
+    _LOGGER.debug(
+        "read_bindings: read_attribute returned type=%s, value=%s",
+        type(result).__name__,
+        result,
+    )
+
+    # read_attribute may wrap the value as {"<ep>/<cluster>/0": value}; unwrap
+    # and parse through _parse_binding_value so camelCase and matter.js's
+    # numeric TLV tag keys are both handled.
+    if isinstance(result, dict) and attribute_path in result:
+        result = result[attribute_path]
+    if result is not None and not isinstance(result, list):
+        raise BindingReadError(
+            f"Unexpected Binding attribute value: {type(result).__name__}"
         )
+    return _parse_binding_value(node_id, endpoint_id, result)
 
-        # read_attribute may wrap the value as {"<ep>/<cluster>/0": value}; unwrap
-        # and parse through _parse_binding_value so camelCase and matter.js's
-        # numeric TLV tag keys are both handled.
-        if isinstance(result, dict) and attribute_path in result:
-            result = result[attribute_path]
-        bindings = _parse_binding_value(node_id, endpoint_id, result)
+
+async def get_bindings(
+    hass: HomeAssistant, node_id: int, endpoint_id: int
+) -> list[BindingEntry]:
+    """Get bindings for a specific node endpoint (best effort, [] on failure)."""
+    try:
+        bindings = await read_bindings_strict(hass, node_id, endpoint_id)
     except Exception as err:  # noqa: BLE001 - best-effort read, any SDK error
         _log_binding_read_failure(node_id, endpoint_id, err)
-    else:
-        _failed_binding_reads.discard((node_id, endpoint_id))
+        return []
+    _failed_binding_reads.discard((node_id, endpoint_id))
 
     _LOGGER.debug(
         "get_bindings: Returning %d bindings for node %s ep %s",
@@ -547,10 +551,40 @@ async def create_binding(
             format_cluster(cluster_id),
         )
 
-        # Get current bindings
-        current_bindings = await get_bindings(hass, source_node_id, source_endpoint_id)
+        # Get current bindings. The write below replaces the whole list, so a
+        # failed read must abort rather than be mistaken for "no bindings".
+        try:
+            current_bindings = await read_bindings_strict(
+                hass, source_node_id, source_endpoint_id
+            )
+        except BindingReadError as err:
+            _LOGGER.warning(
+                "create_binding: could not read existing bindings on node %s "
+                "ep %s; not writing to avoid erasing them: %s",
+                source_node_id,
+                source_endpoint_id,
+                err,
+            )
+            error_type = parse_error_type(err)
+            return BindingVerificationResult(
+                success=False,
+                verified=False,
+                message=(
+                    "Could not read the device's existing bindings, so the new "
+                    "binding was not written (writing would replace them). "
+                    f"{get_user_friendly_error(error_type, err)}"
+                ),
+                error_type=error_type,
+            )
         _LOGGER.debug(
             "create_binding: Current bindings count: %d", len(current_bindings)
+        )
+        already_exists = any(
+            b.cluster_id == cluster_id
+            and b.target_node_id == target_node_id
+            and b.target_endpoint_id == target_endpoint_id
+            and b.target_group_id == target_group_id
+            for b in current_bindings
         )
 
         # Targets to write: existing bindings plus the new one. Kept as plain
@@ -564,14 +598,15 @@ async def create_binding(
             }
             for b in current_bindings
         ]
-        targets.append(
-            {
-                "cluster": cluster_id,
-                "node": target_node_id,
-                "endpoint": target_endpoint_id,
-                "group": target_group_id,
-            }
-        )
+        if not already_exists:
+            targets.append(
+                {
+                    "cluster": cluster_id,
+                    "node": target_node_id,
+                    "endpoint": target_endpoint_id,
+                    "group": target_group_id,
+                }
+            )
 
         # Write the binding attribute. Binding is a fabric-scoped list-of-struct;
         # wire owns the camelCase/tag-key + fabricIndex + cache-lag handling.
@@ -595,21 +630,30 @@ async def create_binding(
                 for b in read_back
             )
 
-        persisted, _ = await write_fabric_scoped_list(
-            client,
-            source_node_id,
-            attribute_path,
-            targets,
-            BINDING_TAGS,
-            _has_new_binding,
-            read_entries=_read_bindings,
-        )
-        if not persisted:
-            _LOGGER.warning(
-                "create_binding: binding did not persist on node %s after "
-                "camelCase and tag-key writes",
+        if already_exists:
+            # Idempotent: an identical entry would only waste a binding slot.
+            _LOGGER.info(
+                "create_binding: identical binding already exists on node %s ep %s; "
+                "not writing a duplicate",
                 source_node_id,
+                source_endpoint_id,
             )
+        else:
+            persisted, _ = await write_fabric_scoped_list(
+                client,
+                source_node_id,
+                attribute_path,
+                targets,
+                BINDING_TAGS,
+                _has_new_binding,
+                read_entries=_read_bindings,
+            )
+            if not persisted:
+                _LOGGER.warning(
+                    "create_binding: binding did not persist on node %s after "
+                    "camelCase and tag-key writes",
+                    source_node_id,
+                )
 
         # Provision ACL on target device if requested (for unicast bindings)
         acl_result = None
@@ -717,7 +761,11 @@ async def create_binding(
         return BindingVerificationResult(
             success=True,
             verified=False,  # Not verified because verify=False
-            message="Binding written (verification skipped)",
+            message=(
+                "Binding already exists"
+                if already_exists
+                else "Binding written (verification skipped)"
+            ),
             bindings_found=len(targets),
         )
 
