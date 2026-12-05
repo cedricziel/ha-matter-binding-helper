@@ -82,11 +82,18 @@ make dev
 
 Home Assistant will be available at http://localhost:8123
 
+The stack runs the [matter.js Matter server](https://github.com/matter-js/matterjs-server)
+(`matter-server` service, `ws://localhost:5580/ws`), the server Home Assistant now
+uses. To develop against the legacy python-matter-server instead, run
+`make start-python`. It uses the same port, so it replaces matter.js, and it
+keeps its own data volume. `make start` switches back.
+
 ### Available Make Commands
 
 ```bash
 make help              # Show all commands
-make start             # Start HA (builds frontend first)
+make start             # Start HA + matter.js Matter server (builds frontend first)
+make start-python      # Same, with the legacy python-matter-server instead
 make stop              # Stop all containers
 make restart           # Restart HA (picks up Python changes)
 make logs              # Show HA logs
@@ -181,4 +188,5 @@ MIT License - see LICENSE file for details.
 ## Acknowledgments
 
 - [Home Assistant](https://www.home-assistant.io/) - The home automation platform
-- [python-matter-server](https://github.com/home-assistant-libs/python-matter-server) - The official Matter server for Home Assistant
+- [matter.js Matter server](https://github.com/matter-js/matterjs-server) - The Matter server for Home Assistant
+- [python-matter-server](https://github.com/home-assistant-libs/python-matter-server) - The original (now archived) Matter server for Home Assistant

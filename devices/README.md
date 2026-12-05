@@ -7,17 +7,19 @@ Real Matter protocol devices built with [rs-matter](https://github.com/project-c
 ```bash
 # From project root:
 
-# Start matter-server and all devices (dimmable light + on/off switch)
+# Start the Matter server (matter.js by default) and all devices
+# (dimmable light + on/off switch)
 docker compose --profile devices up -d
 
 # Wait for initialization (~15 seconds)
 sleep 15
 
-# Commission the dimmable light (PIN: 20202021)
-docker exec matter-server python3 /scripts/commission-device.py --ip 192.168.65.3 20202021
+# Commission the dimmable light (PIN: 20202021). The script is stdlib-only and
+# talks to ws://localhost:5580/ws, so run it from the host.
+python3 scripts/commission-device.py --ip 192.168.65.3 20202021
 
 # Commission the on/off switch (PIN: 20202022)
-docker exec matter-server python3 /scripts/commission-device.py --ip 192.168.65.3 20202022
+python3 scripts/commission-device.py --ip 192.168.65.3 20202022
 
 # View device logs
 docker compose logs dimmable-light on-off-switch -f
@@ -71,14 +73,17 @@ A Matter on/off light switch (device type 0x0103) that controls other devices vi
 
 ## Commission Script
 
-The `scripts/commission-device.py` script commissions devices via the matter-server WebSocket API:
+The `scripts/commission-device.py` script commissions devices via the Matter server WebSocket API (`ws://localhost:5580/ws` by default, `--server` to override). It works with both the default matter.js server and the opt-in python-matter-server (`make start-python`):
 
 ```bash
 # Commission device at IP with PIN code
-docker exec matter-server python3 /scripts/commission-device.py --ip <device-ip> <pin-code>
+python3 scripts/commission-device.py --ip <device-ip> <pin-code>
+
+# Commission by manual/QR pairing code (mDNS discovery)
+python3 scripts/commission-device.py --pairing-code <pairing-code>
 
 # Example
-docker exec matter-server python3 /scripts/commission-device.py --ip 192.168.65.3 20202021
+python3 scripts/commission-device.py --ip 192.168.65.3 20202021
 ```
 
 ## Development
@@ -88,7 +93,7 @@ docker exec matter-server python3 /scripts/commission-device.py --ip 192.168.65.
 ```bash
 # Stop containers and remove data volumes
 docker compose --profile devices down
-docker volume rm dimmable-light-data matter-server-data
+docker volume rm dimmable-light-data matter-server-js-data
 
 # Start fresh
 docker compose --profile devices up -d
@@ -124,10 +129,10 @@ The device uses:
 
 **Commission script hangs:**
 
-- Ensure matter-server is fully initialized before commissioning
+- Ensure the Matter server (`matter-server` service) is fully initialized before commissioning
 - Wait ~15 seconds after starting containers
 
 **Device not discovered:**
 
-- Both device and matter-server need host networking for mDNS
+- Both device and Matter server need host networking for mDNS
 - On macOS with Docker Desktop, host networking is virtualized

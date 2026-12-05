@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """
-Commission a Matter device using the python-matter-server API.
+Commission a Matter device via the Matter server WebSocket API.
+
+Works with both the default matter.js server and the legacy python-matter-server
+(same API). Uses only the standard library, so run it from the host:
 
 Usage:
-    docker exec matter-server python3 /scripts/commission-device.py --ip 192.168.65.3 20202021
+    python3 scripts/commission-device.py --pairing-code 34970112332
+    python3 scripts/commission-device.py --ip 192.168.65.3 20202021
 """
 
 import argparse
