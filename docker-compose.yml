@@ -39,7 +39,7 @@ services:
   # it in dev. The e2e/integration suites read this tag for the [matterjs] matrix.
   matter-server-js:
     container_name: matter-server-js
-    image: ghcr.io/matter-js/matterjs-server:1.0.0
+    image: ghcr.io/matter-js/matterjs-server:1.6.1
     volumes:
       - matter-server-js-data:/data
     environment:
