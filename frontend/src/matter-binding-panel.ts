@@ -152,7 +152,25 @@ export class MatterBindingPanel extends LitElement {
     this._operationAborted = true;
     this._operationProgress = null;
     // Reload data after operation completes
-    this._loadOverviewData();
+    this._reloadBindingData();
+  }
+
+  /**
+   * Reload binding data shown on both the Overview and Devices tabs, e.g.
+   * after an operation that may have changed bindings or ACLs on devices.
+   */
+  private _reloadBindingData(): void {
+    void this._loadOverviewData();
+    if (this._selectedSourceNode && this._selectedSourceEndpoint) {
+      void this._loadBindings();
+    }
+  }
+
+  /** Refresh button: re-read nodes, then everything derived from devices. */
+  private async _refresh(): Promise<void> {
+    if (!(await this._loadNodes())) return;
+    this._targetACLCache = new Map();
+    this._reloadBindingData();
   }
 
   /**
@@ -1097,7 +1115,7 @@ export class MatterBindingPanel extends LitElement {
             </button>
             <button
               class="btn btn-primary"
-              @click=${this._loadNodes}
+              @click=${this._refresh}
               ?disabled=${this._loading}
             >
               Refresh
@@ -2377,7 +2395,7 @@ export class MatterBindingPanel extends LitElement {
   private _closeBindingWizard(): void {
     this._bindingWizard = null;
     // Reload data after wizard completes
-    this._loadOverviewData();
+    this._reloadBindingData();
   }
 
   private _goToWizardStep(step: "binding" | "acl" | "verify"): void {
@@ -2479,6 +2497,12 @@ export class MatterBindingPanel extends LitElement {
         aclInProgress: false,
         aclProgress: undefined,
       };
+
+      if (result.success) {
+        // Cached ACL for the target is now stale; drop it so it's re-read
+        this._targetACLCache = new Map(this._targetACLCache);
+        this._targetACLCache.delete(targetNode.node_id);
+      }
 
       // Auto-advance to verify step if ACL succeeded
       if (result.success) {
