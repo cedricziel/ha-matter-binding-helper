@@ -37,8 +37,9 @@ Matter bindings allow devices to communicate directly with each other without go
 
 ### Manual Installation
 
-1. Download the latest release from GitHub
-2. Copy the `custom_components/matter_binding_helper` folder to your Home Assistant's `custom_components` directory
+1. Download **`matter_binding_helper.zip`** from the assets of the [latest release](https://github.com/cedricziel/ha-matter-binding-helper/releases/latest).
+   Don't use the "Source code" archives: they don't contain the built panel, and the sidebar panel fails with "Unable to load custom panel".
+2. Extract the zip into `custom_components/matter_binding_helper/` in your Home Assistant config directory. The zip contains the integration files directly, without a parent folder.
 3. Restart Home Assistant
 
 ## Configuration
