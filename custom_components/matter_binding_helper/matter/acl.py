@@ -896,6 +896,53 @@ async def add_acl_entry(
         )
 
 
+def acl_entry_grants_node(entry: ACLEntry, node_id: int) -> bool:
+    """Return True if ``entry`` explicitly names ``node_id`` as a CASE subject.
+
+    Subjects are only node IDs for CASE entries. For Group entries they are
+    group IDs, so group 5 must never be mistaken for node 5.
+    """
+    return (
+        entry.auth_mode == ACL_AUTH_MODE_CASE
+        and bool(entry.subjects)
+        and node_id in entry.subjects
+    )
+
+
+def acl_entry_matches_removal(
+    entry: ACLEntry,
+    source_node_id: int,
+    target_endpoint_id: int | None = None,
+    cluster_id: int | None = None,
+    wildcard_cluster_only: bool = False,
+) -> bool:
+    """Return True if ``remove_acl_entry`` should drop ``entry``.
+
+    Only CASE entries granting ``source_node_id`` are candidates; Group-auth
+    entries whose subject happens to equal the node ID are left alone. With
+    ``wildcard_cluster_only`` only any-cluster targets match (the grant a
+    wildcard binding provisioned).
+    """
+    if not acl_entry_grants_node(entry, source_node_id):
+        return False
+
+    if not entry.targets:
+        # Wildcard entry - only remove if subjects is exactly [source_node_id]
+        return entry.subjects == [source_node_id]
+
+    for target in entry.targets:
+        endpoint_match = (
+            target_endpoint_id is None or target.endpoint == target_endpoint_id
+        )
+        if wildcard_cluster_only:
+            cluster_match = target.cluster is None
+        else:
+            cluster_match = cluster_id is None or target.cluster == cluster_id
+        if endpoint_match and cluster_match:
+            return True
+    return False
+
+
 async def remove_acl_entry(
     hass: HomeAssistant,
     node_id: int,
@@ -937,35 +984,13 @@ async def remove_acl_entry(
                 admin_entries.append(entry)
                 continue
 
-            should_remove = False
-
-            # Check if this entry grants access to source_node_id
-            subject_match = (
-                source_node_id in entry.subjects if entry.subjects else False
+            should_remove = acl_entry_matches_removal(
+                entry,
+                source_node_id,
+                target_endpoint_id,
+                cluster_id,
+                wildcard_cluster_only=wildcard_cluster_only,
             )
-
-            if subject_match:
-                # Check targets for match
-                if not entry.targets:
-                    # Wildcard entry - only remove if subjects is exactly [source_node_id]
-                    if entry.subjects == [source_node_id]:
-                        should_remove = True
-                else:
-                    for target in entry.targets:
-                        endpoint_match = (
-                            target_endpoint_id is None
-                            or target.endpoint == target_endpoint_id
-                        )
-                        if wildcard_cluster_only:
-                            cluster_match = target.cluster is None
-                        else:
-                            cluster_match = (
-                                cluster_id is None or target.cluster == cluster_id
-                            )
-
-                        if endpoint_match and cluster_match:
-                            should_remove = True
-                            break
 
             if should_remove:
                 removed_count += 1

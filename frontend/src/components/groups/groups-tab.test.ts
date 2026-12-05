@@ -9,6 +9,8 @@ import {
   elementUpdated,
   queryShadow,
   queryShadowAll,
+  createDeviceInfo,
+  createNode,
 } from "../../test-utils";
 
 // Import component
@@ -145,6 +147,39 @@ describe("GroupsTab", () => {
       const chip = queryShadow(element, ".member-chip");
       expect(chip?.textContent).toContain("Node 2");
       expect(chip?.textContent).toContain("EP 1");
+    });
+  });
+
+  describe("member names (#322)", () => {
+    it("shows the node name with the id as secondary text", async () => {
+      const nodes = [createNode({ nodeId: 2, name: "Ceiling Light" })];
+      element = await fixture<GroupsTab>(html`
+        <matter-groups-tab .groups=${mockGroups} .nodes=${nodes}></matter-groups-tab>
+      `);
+
+      await elementUpdated(element);
+
+      const chip = queryShadow(element, ".member-chip");
+      expect(chip?.querySelector(".member-name")?.textContent).toBe("Ceiling Light");
+      expect(chip?.querySelector(".member-id")?.textContent).toContain("Node 2");
+    });
+
+    it("falls back to the node label when the name is generic", async () => {
+      const nodes = [
+        createNode({
+          nodeId: 2,
+          name: "Node 2",
+          deviceInfo: createDeviceInfo({ nodeLabel: "Desk Lamp" }),
+        }),
+      ];
+      element = await fixture<GroupsTab>(html`
+        <matter-groups-tab .groups=${mockGroups} .nodes=${nodes}></matter-groups-tab>
+      `);
+
+      await elementUpdated(element);
+
+      const chip = queryShadow(element, ".member-chip");
+      expect(chip?.querySelector(".member-name")?.textContent).toBe("Desk Lamp");
     });
   });
 

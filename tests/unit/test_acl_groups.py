@@ -84,3 +84,47 @@ def test_exists_true_for_wildcard_targets():
 def test_exists_false_for_cluster_mismatch():
     entries = [_group_entry(5, CLUSTER_ON_OFF, 1)]
     assert group_acl_entry_exists(entries, 5, 0x0008, 1) is False
+
+
+# --- Group subjects are group IDs, not node IDs (issue #347) ---
+
+from custom_components.matter_binding_helper.matter.acl import (
+    acl_entry_exists,
+    acl_entry_grants_node,
+    acl_entry_matches_removal,
+)
+
+
+def _case_entry(node_id, cluster, endpoint=None):
+    return ACLEntry(
+        privilege=ACL_PRIVILEGE_OPERATE,
+        auth_mode=ACL_AUTH_MODE_CASE,
+        subjects=[node_id],
+        targets=[ACLTarget(cluster=cluster, endpoint=endpoint)],
+        fabric_index=1,
+    )
+
+
+def test_grants_node_true_for_case_subject():
+    assert acl_entry_grants_node(_case_entry(5, CLUSTER_ON_OFF, 1), 5) is True
+
+
+def test_grants_node_false_for_group_subject_with_same_id():
+    assert acl_entry_grants_node(_group_entry(5, CLUSTER_ON_OFF, 1), 5) is False
+
+
+def test_case_exists_ignores_group_entry_with_same_id():
+    entries = [_group_entry(5, CLUSTER_ON_OFF, 1)]
+    assert acl_entry_exists(entries, 5, 1, CLUSTER_ON_OFF) is False
+
+
+def test_removal_skips_group_entry_with_same_id():
+    entry = _group_entry(5, CLUSTER_ON_OFF, 1)
+    assert acl_entry_matches_removal(entry, 5, 1, CLUSTER_ON_OFF) is False
+    assert acl_entry_matches_removal(entry, 5) is False
+
+
+def test_removal_matches_case_entry():
+    entry = _case_entry(5, CLUSTER_ON_OFF, 1)
+    assert acl_entry_matches_removal(entry, 5, 1, CLUSTER_ON_OFF) is True
+    assert acl_entry_matches_removal(entry, 5, 2, CLUSTER_ON_OFF) is False

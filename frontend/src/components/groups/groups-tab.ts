@@ -8,7 +8,8 @@ import { LitElement, html, css } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { stateStyles, buttonStyles } from "../../styles/shared-styles";
 import { baseCardStyles } from "../../styles/card-styles";
-import type { MatterGroup } from "../../types";
+import type { MatterGroup, MatterNode } from "../../types";
+import { getNodeDisplayNameById } from "../../node-name-logic";
 
 /**
  * Displays Matter groups and their members.
@@ -98,12 +99,25 @@ export class GroupsTab extends LitElement {
         border-radius: 12px;
         font-size: 11px;
       }
+
+      .member-chip .member-name {
+        color: var(--primary-text-color);
+        font-weight: 500;
+      }
+
+      .member-chip .member-id {
+        color: var(--secondary-text-color);
+      }
     `,
   ];
 
   /** Matter groups to display */
   @property({ attribute: false })
   groups: MatterGroup[] = [];
+
+  /** All nodes (for resolving member node IDs to names) */
+  @property({ attribute: false })
+  nodes: MatterNode[] = [];
 
   /** Whether groups are loading */
   @property({ type: Boolean })
@@ -184,8 +198,16 @@ export class GroupsTab extends LitElement {
               <div class="member-list">
                 ${group.members.map(
                   (member) => html`
-                    <span class="member-chip">
-                      Node ${member.node_id} EP ${member.endpoint_id}
+                    <span
+                      class="member-chip"
+                      title="Node ${member.node_id}, endpoint ${member.endpoint_id}"
+                    >
+                      <span class="member-name"
+                        >${getNodeDisplayNameById(this.nodes, member.node_id)}</span
+                      >
+                      <span class="member-id"
+                        >Node ${member.node_id} · EP ${member.endpoint_id}</span
+                      >
                     </span>
                   `
                 )}

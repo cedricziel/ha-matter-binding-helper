@@ -448,6 +448,22 @@ class TestDemoACL:
         result = remove_demo_acl_entry(1, source_node_id=99)
         assert result is False
 
+    def test_remove_acl_entry_keeps_group_entry_with_same_id(self):
+        """Group-auth subjects are group IDs; node 5 must not remove group 5."""
+        entries = [
+            ACLEntry(
+                privilege=5, auth_mode=2, subjects=[1], targets=[], fabric_index=1
+            ),
+            ACLEntry(
+                privilege=3, auth_mode=3, subjects=[5], targets=[], fabric_index=1
+            ),
+        ]
+        set_demo_acl(1, entries)
+
+        result = remove_demo_acl_entry(1, source_node_id=5)
+        assert result is False
+        assert len(get_demo_acl(1)) == 2
+
     def test_remove_acl_entry_no_entries(self):
         """Test removing from node with no custom entries."""
         result = remove_demo_acl_entry(99, source_node_id=1)

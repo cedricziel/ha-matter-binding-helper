@@ -30,7 +30,7 @@ import "./thermostat-schedule-editor";
 import { computeBindingRecommendations } from "./recommendation-logic";
 import { groupProgressStepStatus, isRelevantGroupProgress } from "./group-progress-logic";
 import { filterValidTargetEndpoints, getFirstValidTargetEndpoint, countCompatibleClusters, filterControlClusters } from "./binding-ui-logic";
-import { getRecommendedPrivilege, PRIVILEGE_OPTIONS } from "./acl-logic";
+import { aclEntryGrantsNode, getRecommendedPrivilege, PRIVILEGE_OPTIONS } from "./acl-logic";
 import * as api from "./api";
 
 // Import extracted components
@@ -1117,6 +1117,7 @@ export class MatterBindingPanel extends LitElement {
             : html`
                 <matter-groups-tab
                   .groups=${this._groups}
+                  .nodes=${this._nodes}
                   .loading=${this._loading}
                   @group-click=${this._handleGroupClick}
                   @create-group-click=${this._openCreateGroupDialog}
@@ -1690,6 +1691,7 @@ export class MatterBindingPanel extends LitElement {
           .node=${node}
           .entries=${this._aclEntries}
           .nodes=${this._nodes}
+          .groups=${this._groups}
           .loading=${this._aclLoading}
           @load-acl=${this._handleLoadAcl}
         ></matter-acl-section>
@@ -1895,14 +1897,9 @@ export class MatterBindingPanel extends LitElement {
 
     // Find a matching ACL entry
     for (const entry of targetACL) {
-      // Must be CASE auth mode (2) for device-to-device
-      if (entry.auth_mode !== 2) continue;
-
-      // Must have sufficient privilege
-      if (entry.privilege < requiredPrivilege) continue;
-
-      // Check subjects - empty means all authenticated, otherwise must include source
-      if (entry.subjects.length > 0 && !entry.subjects.includes(sourceNodeId)) continue;
+      // Must be a CASE entry (Group-auth subjects are group IDs, not nodes)
+      // with sufficient privilege that names the source node (or all nodes)
+      if (!aclEntryGrantsNode(entry, sourceNodeId, requiredPrivilege)) continue;
 
       // Check targets - empty means all, otherwise must match cluster
       if (entry.targets.length > 0) {
