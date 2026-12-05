@@ -25,8 +25,10 @@ from .matter_client import get_matter_client, get_nodes
 
 _LOGGER = logging.getLogger(__name__)
 
-# Config entry option key for installation UUID
+# Key for the installation UUID (in the telemetry store; formerly entry options)
 CONF_INSTALLATION_ID = "installation_id"
+INSTALLATION_ID_STORAGE_KEY = f"{DOMAIN}.telemetry"
+INSTALLATION_ID_STORAGE_VERSION = 1
 
 # Schema version for v3 telemetry
 TELEMETRY_SCHEMA_VERSION = 3
@@ -228,42 +230,50 @@ def _anonymize_node(hass: HomeAssistant, node: dict[str, Any]) -> dict[str, Any]
     }
 
 
-def _get_or_create_installation_id(hass: HomeAssistant) -> str:
+async def async_get_or_create_installation_id(
+    hass: HomeAssistant, store: Any | None = None
+) -> str:
     """Get or create a random installation UUID for deduplication.
 
     This UUID is used only for deduplication on the server side to avoid
     counting the same installation multiple times. It is not linked to
     any personally identifiable information and cannot be used to track users.
 
-    Uses config entry options for storage, which is more reliable than
-    the Store helper class in various HA contexts.
+    The ID lives in its own ``.storage`` file rather than the config entry:
+    any entry update fires the options update listener, which reloads the
+    whole integration, and the options flow replaces the options it shows.
+    An ID stored in entry options by earlier versions is migrated.
     """
-    entries = hass.config_entries.async_entries(DOMAIN)
-    _LOGGER.debug("Looking for installation_id in %d config entries", len(entries))
+    if store is None:
+        # Imported lazily so the module loads under the unit-test HA mocks,
+        # which don't register homeassistant.helpers.storage.
+        from homeassistant.helpers.storage import Store
 
-    for entry in entries:
-        # Check if we already have an installation ID
-        if CONF_INSTALLATION_ID in entry.options:
-            existing_id = entry.options[CONF_INSTALLATION_ID]
-            _LOGGER.debug("Found existing installation_id: %s", existing_id)
-            return existing_id
+        store = Store(
+            hass, INSTALLATION_ID_STORAGE_VERSION, INSTALLATION_ID_STORAGE_KEY
+        )
 
-        # Generate new random UUID and persist it in config entry options
+    stored = await store.async_load()
+    if stored and stored.get(CONF_INSTALLATION_ID):
+        return stored[CONF_INSTALLATION_ID]
+
+    # Migrate the ID earlier versions kept in config entry options.
+    installation_id = next(
+        (
+            entry.options[CONF_INSTALLATION_ID]
+            for entry in hass.config_entries.async_entries(DOMAIN)
+            if entry.options.get(CONF_INSTALLATION_ID)
+        ),
+        None,
+    )
+    if installation_id:
+        _LOGGER.debug("Migrating installation_id from config entry options")
+    else:
         installation_id = str(uuid.uuid4())
-        new_options = {**entry.options, CONF_INSTALLATION_ID: installation_id}
-        hass.config_entries.async_update_entry(entry, options=new_options)
         _LOGGER.info("Generated new installation_id: %s", installation_id)
-        return installation_id
 
-    # Fallback if no config entry exists (shouldn't happen in normal operation)
-    _LOGGER.warning(
-        "No config entry found for %s, generating ephemeral installation_id", DOMAIN
-    )
-    ephemeral_id = str(uuid.uuid4())
-    _LOGGER.warning(
-        "Using ephemeral installation_id: %s (data won't be deduplicated)", ephemeral_id
-    )
-    return ephemeral_id
+    await store.async_save({CONF_INSTALLATION_ID: installation_id})
+    return installation_id
 
 
 async def collect_survey_data(hass: HomeAssistant) -> dict[str, Any]:
@@ -275,7 +285,7 @@ async def collect_survey_data(hass: HomeAssistant) -> dict[str, Any]:
     """
     _LOGGER.debug("Collecting survey data...")
 
-    installation_id = _get_or_create_installation_id(hass)
+    installation_id = await async_get_or_create_installation_id(hass)
 
     _LOGGER.debug("Fetching Matter nodes...")
     nodes = await get_nodes(hass)
