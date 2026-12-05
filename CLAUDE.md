@@ -11,7 +11,8 @@ Home Assistant custom integration for managing Matter device bindings. Allows us
 ### Full Development Environment
 
 ```bash
-make dev-full          # Start HA + Matter server + mock devices
+make dev-full          # Start HA + Matter server (matter.js) + mock devices
+make start-python      # Start HA with the legacy python-matter-server instead of matter.js
 make logs              # View HA logs
 make logs-component    # View only Matter Binding Helper logs
 make restart           # Restart HA to pick up Python changes
@@ -49,6 +50,8 @@ Tests use testcontainers to automatically spin up Home Assistant and Matter serv
 .venv/bin/python -m pytest tests/unit -v   # Fast unit tests (mocked HA, no Docker)
 make test-e2e                              # Real-device e2e tests (Linux / host networking only)
 ```
+
+The Matter server backend defaults to matter.js; set `MATTER_BACKENDS=python` (or `matterjs,python`) to test the legacy python-matter-server. CI runs both backends as a matrix. Image tags are read from `docker-compose.yml`.
 
 To run a single test:
 ```bash
@@ -161,7 +164,8 @@ Enable via Settings → Devices & Services → Matter Binding Helper → Configu
 ## Docker Services
 
 - `homeassistant`: HA with custom component mounted read-only
-- `matter-server`: python-matter-server on ws://matter-server:5580/ws
+- `matter-server`: matter.js Matter server (default, `ghcr.io/matter-js/matterjs-server`) on ws://localhost:5580/ws, host network, data volume `matter-server-js-data`
+- `matter-server-python`: legacy python-matter-server, opt-in via `--profile python` / `make start-python`; same port 5580, so it replaces `matter-server` (own data volume `matter-server-data`)
 - `dimmable-light`: rs-matter dimmable light on port 5540 (discriminator 3840)
 - `on-off-switch`: rs-matter on/off switch on port 5541 (discriminator 3841)
 

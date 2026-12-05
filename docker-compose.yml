@@ -13,41 +13,45 @@ services:
       - TZ=Europe/Berlin
     ports:
       - "8123:8123"
-    # Allow HA to reach host network services (matter-server)
+    # Allow HA to reach host network services (the Matter server)
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
     depends_on:
       - matter-server
 
+  # Default Matter server: the matter.js-based server, which Home Assistant now
+  # ships in place of python-matter-server (same WebSocket API on :5580/ws).
+  # Pinned so Dependabot bumps it; the test fixtures read this exact tag out of
+  # this file (default [matterjs] backend), so there is one source of truth.
+  # The image runs unprivileged and stores its data under STORAGE_PATH=/data.
   matter-server:
     container_name: matter-server
-    # Pinned so Dependabot (docker-compose ecosystem) bumps it; the test fixtures read
-    # this exact tag out of this file, so there is one source of truth.
-    image: ghcr.io/home-assistant-libs/python-matter-server:8.1.0
+    image: ghcr.io/matter-js/matterjs-server:1.0.0
     volumes:
-      - matter-server-data:/data
-      - ./scripts:/scripts:ro
+      - matter-server-js-data:/data
     environment:
       - TZ=Europe/Berlin
     # Host networking required for mDNS device discovery
     network_mode: host
     restart: unless-stopped
 
-  # matter.js-based server — HA's drop-in replacement for python-matter-server
-  # (same WebSocket API, port 5580). Off by default; `--profile matterjs` to use
-  # it in dev. The e2e/integration suites read this tag for the [matterjs] matrix.
-  matter-server-js:
-    container_name: matter-server-js
-    image: ghcr.io/matter-js/matterjs-server:1.0.0
+  # Legacy python-matter-server (archived upstream; 8.1.0 is the last image
+  # published on ghcr). Opt-in only: it binds the same host port 5580, so start
+  # it *instead of* matter-server with `make start-python`. It keeps its own data
+  # volume: never run both servers on the same fabric data at once. The test
+  # fixtures read this tag for the [python] backend.
+  matter-server-python:
+    container_name: matter-server-python
+    image: ghcr.io/home-assistant-libs/python-matter-server:8.1.0
     volumes:
-      - matter-server-js-data:/data
+      - matter-server-data:/data
     environment:
       - TZ=Europe/Berlin
     network_mode: host
     restart: unless-stopped
     profiles:
-      - matterjs
+      - python
 
   # Matter test device (rs-matter dimmable light)
   dimmable-light:

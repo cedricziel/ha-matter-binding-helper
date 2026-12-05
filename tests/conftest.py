@@ -436,12 +436,14 @@ def docker_network():
 #
 # The image *tags* are not duplicated here: they live in docker-compose.yml
 # (single source of truth, bumped by Dependabot's docker-compose ecosystem) and
-# we read them out of it by service name. Both backends run by default; restrict
-# locally with e.g. MATTER_BACKENDS=python.
+# we read them out of it by service name. matter.js is the default backend; opt
+# into the legacy Python server with MATTER_BACKENDS=python, or run both with
+# MATTER_BACKENDS=matterjs,python (CI runs both as a matrix).
 MATTER_BACKEND_SERVICES = {
-    "python": "matter-server",
-    "matterjs": "matter-server-js",
+    "matterjs": "matter-server",
+    "python": "matter-server-python",
 }
+DEFAULT_MATTER_BACKENDS = ["matterjs"]
 
 _COMPOSE_FILE = Path(__file__).resolve().parent.parent / "docker-compose.yml"
 
@@ -467,7 +469,7 @@ def matter_backend_image(backend: str) -> str:
 def _selected_matter_backends() -> list[str]:
     sel = os.environ.get("MATTER_BACKENDS")
     if not sel:
-        return list(MATTER_BACKEND_SERVICES)
+        return list(DEFAULT_MATTER_BACKENDS)
     chosen = [b.strip() for b in sel.split(",") if b.strip()]
     unknown = [b for b in chosen if b not in MATTER_BACKEND_SERVICES]
     if unknown:

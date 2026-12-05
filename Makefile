@@ -1,4 +1,4 @@
-.PHONY: help start stop restart logs frontend-build frontend-watch clean devices-start devices-stop devices-logs devices-reset devices-build venv lint format test test-integration
+.PHONY: help start start-python stop restart logs frontend-build frontend-watch clean devices-start devices-stop devices-logs devices-reset devices-build venv lint format test test-integration
 
 # Python virtual environment
 VENV := .venv
@@ -34,12 +34,18 @@ venv-ha: ## Create full dev env incl. Home Assistant (Python >= 3.14.2; override
 	touch $(VENV)/bin/activate
 
 # Docker commands
-start: frontend-build ## Start Home Assistant development server
+start: frontend-build ## Start Home Assistant development server (matter.js Matter server)
+	docker compose --profile python stop matter-server-python
 	docker compose up -d homeassistant
 	@echo "Home Assistant starting at http://localhost:8123"
 
+start-python: frontend-build ## Start HA with the legacy python-matter-server instead of matter.js
+	docker compose stop matter-server
+	docker compose --profile python up -d --no-deps homeassistant matter-server-python
+	@echo "Home Assistant starting at http://localhost:8123 (python-matter-server)"
+
 stop: ## Stop all containers
-	docker compose down
+	docker compose --profile python down
 
 restart: ## Restart Home Assistant (picks up component changes)
 	docker compose restart homeassistant
@@ -70,7 +76,7 @@ dev: ## Start HA + frontend watch mode
 	@echo "Frontend watching for changes..."
 
 clean: ## Clean all generated files and containers
-	docker compose down -v
+	docker compose --profile python down -v
 	rm -rf frontend/node_modules
 	rm -rf custom_components/matter_binding_helper/frontend/*.js
 	rm -rf custom_components/matter_binding_helper/frontend/*.map
@@ -127,7 +133,7 @@ dev-full: frontend-build devices-start start ## Start HA + Matter devices + Matt
 	@echo "=========================================="
 	@echo "Full dev environment running:"
 	@echo "  - Home Assistant:  http://localhost:8123"
-	@echo "  - Matter Server:   ws://localhost:5580/ws"
+	@echo "  - Matter Server:   ws://localhost:5580/ws (matter.js)"
 	@echo "  - Matter Device:   Real rs-matter device"
 	@echo "=========================================="
 	@echo ""
@@ -156,4 +162,4 @@ devices-commission: ## Commission a Matter device (usage: make devices-commissio
 		echo "  make devices-commission CODE=MT:-24J0AFN00KA064IJ3P0WISA0DK5N1K8SQ1RYCU1O0"; \
 		exit 1; \
 	fi
-	docker exec matter-server python3 /scripts/commission-device.py $(CODE)
+	python3 scripts/commission-device.py --pairing-code $(CODE)
