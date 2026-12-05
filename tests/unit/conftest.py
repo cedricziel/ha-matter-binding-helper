@@ -3,6 +3,7 @@
 Mocks homeassistant modules to allow testing matter/ subpackage in isolation.
 """
 
+import functools
 import sys
 from unittest.mock import MagicMock
 
@@ -210,6 +211,27 @@ homeassistant_loader = _create_mock_module("homeassistant.loader")
 homeassistant_components_websocket_api.websocket_command = lambda x: lambda f: f
 homeassistant_components_websocket_api.async_response = lambda f: f
 homeassistant_components_websocket_api.async_register_command = MagicMock()
+
+
+class MockUnauthorized(Exception):
+    """Stand-in for homeassistant.exceptions.Unauthorized."""
+
+
+def _mock_require_admin(func):
+    """Mirror websocket_api.require_admin: reject non-admin connections."""
+
+    @functools.wraps(func)
+    def with_admin(hass, connection, msg):
+        user = connection.user
+        if user is None or not user.is_admin:
+            raise MockUnauthorized
+        return func(hass, connection, msg)
+
+    return with_admin
+
+
+homeassistant_components_websocket_api.Unauthorized = MockUnauthorized
+homeassistant_components_websocket_api.require_admin = _mock_require_admin
 
 homeassistant.components.websocket_api = homeassistant_components_websocket_api
 homeassistant.components.automation = homeassistant_components_automation
