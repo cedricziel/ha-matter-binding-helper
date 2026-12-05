@@ -1551,8 +1551,9 @@ async def ws_get_schedule(
                         vol.Required("transition_time"): vol.All(
                             vol.Coerce(int), vol.Range(min=0, max=1439)
                         ),
-                        vol.Optional("heat_setpoint"): vol.Coerce(float),
-                        vol.Optional("cool_setpoint"): vol.Coerce(float),
+                        # The editor sends null for an unused setpoint.
+                        vol.Optional("heat_setpoint"): vol.Any(None, vol.Coerce(float)),
+                        vol.Optional("cool_setpoint"): vol.Any(None, vol.Coerce(float)),
                     }
                 )
             ],
@@ -1584,6 +1585,12 @@ async def ws_set_schedule(
     Response:
         success: true if schedule was set
     """
+    if error := matter_client.validate_schedule_setpoints(
+        hass, msg["node_id"], msg["endpoint_id"], msg["transitions"]
+    ):
+        connection.send_error(msg["id"], "invalid_setpoint", error)
+        return
+
     success = await matter_client.set_thermostat_schedule(
         hass,
         node_id=msg["node_id"],

@@ -18,6 +18,89 @@ from .models import ScheduleTransition, WeeklySchedule
 
 _LOGGER = logging.getLogger(__name__)
 
+# Matter temperatures are int16 in 0.01 °C; 0x8000 (-32768) means null.
+MATTER_TEMP_MIN = -27315  # absolute zero
+MATTER_TEMP_MAX = 32767
+
+# Thermostat setpoint limit attributes per mode: (Min/MaxSetpointLimit,
+# AbsMin/MaxSetpointLimit, spec default) for the lower and the upper bound.
+_SETPOINT_LIMITS: dict[str, tuple[tuple[int, int, int], tuple[int, int, int]]] = {
+    "heat": ((0x0015, 0x0003, 700), (0x0016, 0x0004, 3000)),
+    "cool": ((0x0017, 0x0005, 1600), (0x0018, 0x0006, 3200)),
+}
+
+
+def to_matter_temperature(celsius: float) -> int:
+    """Convert °C to Matter's 0.01 °C integer units.
+
+    Rounds rather than truncates: int(16.4 * 100) == 1639.
+    """
+    return round(celsius * 100)
+
+
+def _get_setpoint_limits(
+    hass: HomeAssistant, node_id: int, endpoint_id: int
+) -> dict[str, tuple[int, int]] | None:
+    """Return (min, max) setpoint limits per mode in 0.01 °C, None if unknown.
+
+    Prefers the configured Min/MaxSetpointLimit, then the AbsMin/Max limits,
+    then the Matter spec defaults for attributes the device doesn't report.
+    """
+    client = get_client(hass)
+    if not client:
+        return None
+    try:
+        node = next((n for n in client.get_nodes() if n.node_id == node_id), None)
+    except Exception:  # noqa: BLE001 - limits are best-effort
+        return None
+    attributes = getattr(node, "attributes", None) if node else None
+    if not isinstance(attributes, dict):
+        return None
+
+    def _read(*attr_ids: int, default: int) -> int:
+        for attr_id in attr_ids:
+            value = attributes.get(f"{endpoint_id}/{CLUSTER_THERMOSTAT}/{attr_id}")
+            if isinstance(value, int) and not isinstance(value, bool):
+                return value
+        return default
+
+    return {
+        mode: (
+            _read(low[0], low[1], default=low[2]),
+            _read(high[0], high[1], default=high[2]),
+        )
+        for mode, (low, high) in _SETPOINT_LIMITS.items()
+    }
+
+
+def validate_schedule_setpoints(
+    hass: HomeAssistant,
+    node_id: int,
+    endpoint_id: int,
+    transitions: list[dict[str, Any]],
+) -> str | None:
+    """Check schedule setpoints against the device's limits.
+
+    Returns an error message, or None if all setpoints are acceptable.
+    """
+    limits = _get_setpoint_limits(hass, node_id, endpoint_id)
+    for transition in transitions:
+        for mode in ("heat", "cool"):
+            celsius = transition.get(f"{mode}_setpoint")
+            if celsius is None:
+                continue
+            value = to_matter_temperature(celsius)
+            low, high = limits[mode] if limits else (MATTER_TEMP_MIN, MATTER_TEMP_MAX)
+            # Never send something that doesn't fit Matter's int16 temperature.
+            low = max(low, MATTER_TEMP_MIN)
+            high = min(high, MATTER_TEMP_MAX)
+            if not low <= value <= high:
+                return (
+                    f"{mode.capitalize()} setpoint {celsius} °C is outside the "
+                    f"allowed range {low / 100}–{high / 100} °C"
+                )
+    return None
+
 
 def _get_day_bitmap(days: list[str]) -> int:
     """Convert day names to Matter bitmap.
@@ -345,8 +428,12 @@ async def set_thermostat_schedule(
             matter_transitions.append(
                 clusters.Thermostat.Structs.WeeklyScheduleTransitionStruct(
                     transitionTime=int(t["transition_time"]),
-                    heatSetpoint=int(heat_sp * 100) if heat_sp is not None else None,
-                    coolSetpoint=int(cool_sp * 100) if cool_sp is not None else None,
+                    heatSetpoint=(
+                        to_matter_temperature(heat_sp) if heat_sp is not None else None
+                    ),
+                    coolSetpoint=(
+                        to_matter_temperature(cool_sp) if cool_sp is not None else None
+                    ),
                 )
             )
 

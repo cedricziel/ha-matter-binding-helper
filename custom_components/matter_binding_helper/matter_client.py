@@ -110,6 +110,7 @@ from .matter.thermostat import (
     has_thermostat_schedule_feature,
     set_thermostat_schedule,
     supports_thermostat_schedule,
+    validate_schedule_setpoints,
 )
 
 # Utils - error handling and utilities
@@ -185,6 +186,7 @@ __all__ = [
     "repair_group_bindings",
     "set_thermostat_schedule",
     "supports_thermostat_schedule",
+    "validate_schedule_setpoints",
     "verify_bindings",
     "write_acl",
 ]
