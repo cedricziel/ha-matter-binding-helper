@@ -63,12 +63,25 @@ class DirectMatterConnection:
         self._listen_task = self._hass.async_create_background_task(
             self._listen(init_ready), "matter_binding_helper_direct_listen"
         )
+        ready_wait = asyncio.ensure_future(init_ready.wait())
         try:
             async with asyncio.timeout(LISTEN_READY_TIMEOUT):
-                await init_ready.wait()
+                # The listener can end before the initial state arrives, e.g.
+                # matterjs-server closes new sockets (1001) while shutting down.
+                await asyncio.wait(
+                    {ready_wait, self._listen_task},
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
         except TimeoutError:
             await self.async_disconnect()
             raise
+        finally:
+            ready_wait.cancel()
+        if not init_ready.is_set():
+            await self.async_disconnect()
+            raise ConnectionError(
+                f"Matter server at {self._url} closed the connection during setup"
+            )
         self._ready = True
         _LOGGER.info("Connected directly to Matter server at %s", self._url)
 
