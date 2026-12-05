@@ -125,6 +125,14 @@ export class GroupsTab extends LitElement {
             </button>
             <button
               type="button"
+              class="btn btn-secondary"
+              title="Remove leftover group keys from devices (fixes 'Resource exhausted' when adding members)"
+              @click=${this._handleCleanupKeysClick}
+            >
+              Clean up keys
+            </button>
+            <button
+              type="button"
               class="btn btn-primary"
               @click=${this._handleCreateClick}
             >
@@ -205,6 +213,13 @@ export class GroupsTab extends LitElement {
 
   private _handleRepairClick() {
     this.dispatchEvent(new CustomEvent("repair-groups-click", {
+      bubbles: true,
+      composed: true,
+    }));
+  }
+
+  private _handleCleanupKeysClick() {
+    this.dispatchEvent(new CustomEvent("cleanup-group-keys-click", {
       bubbles: true,
       composed: true,
     }));

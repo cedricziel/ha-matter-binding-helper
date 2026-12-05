@@ -203,6 +203,35 @@ export async function repairGroupBindings(
   });
 }
 
+export interface CleanupGroupKeysNodeResult {
+  node_id: number | null;
+  success: boolean;
+  removed_groups: number[];
+  removed_key_sets: number[];
+  errors: string[];
+}
+
+export interface CleanupGroupKeysResponse {
+  success: boolean;
+  total: number;
+  removed_key_sets: number;
+  results: CleanupGroupKeysNodeResult[];
+}
+
+/**
+ * Remove stale group key material (leftover GroupKeyMap entries and unused key
+ * sets) from one node, or from every node when nodeId is omitted.
+ */
+export async function cleanupGroupKeys(
+  hass: HomeAssistant,
+  nodeId?: number
+): Promise<CleanupGroupKeysResponse> {
+  return hass.callWS({
+    type: `${DOMAIN}/cleanup_group_keys`,
+    ...(nodeId !== undefined ? { node_id: nodeId } : {}),
+  });
+}
+
 export async function listGroups(hass: HomeAssistant): Promise<ListGroupsResponse> {
   return hass.callWS({
     type: `${DOMAIN}/list_groups`,

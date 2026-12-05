@@ -8,6 +8,7 @@ import {
   removeACL,
   provisionACLForBindings,
   createBinding,
+  cleanupGroupKeys,
 } from "./api";
 import type { HomeAssistant } from "./types";
 
@@ -212,6 +213,41 @@ describe("ACL API functions", () => {
           target_group_id: 100,
         })
       );
+    });
+  });
+});
+
+describe("cleanupGroupKeys", () => {
+  it("cleans every node when no node id is given", async () => {
+    const mockHass = createMockHass();
+    mockHass.callWS.mockResolvedValue({
+      success: true,
+      total: 0,
+      removed_key_sets: 0,
+      results: [],
+    });
+
+    await cleanupGroupKeys(mockHass as unknown as HomeAssistant);
+
+    expect(mockHass.callWS).toHaveBeenCalledWith({
+      type: "matter_binding_helper/cleanup_group_keys",
+    });
+  });
+
+  it("passes the node id when given", async () => {
+    const mockHass = createMockHass();
+    mockHass.callWS.mockResolvedValue({
+      success: true,
+      total: 1,
+      removed_key_sets: 1,
+      results: [],
+    });
+
+    await cleanupGroupKeys(mockHass as unknown as HomeAssistant, 7);
+
+    expect(mockHass.callWS).toHaveBeenCalledWith({
+      type: "matter_binding_helper/cleanup_group_keys",
+      node_id: 7,
     });
   });
 });
