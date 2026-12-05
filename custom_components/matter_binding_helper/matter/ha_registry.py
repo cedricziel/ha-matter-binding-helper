@@ -88,7 +88,7 @@ def get_ha_device_info(hass: HomeAssistant, node_id: int) -> dict[str, Any]:
         area_registry = ar.async_get(hass)
 
         # Find devices with Matter identifiers containing our node_id
-        for device in device_registry.devices.values():
+        for device in device_registry.devices:
             for identifier in device.identifiers:
                 # Check if this is a Matter device
                 if len(identifier) >= 2 and identifier[0] == "matter":
