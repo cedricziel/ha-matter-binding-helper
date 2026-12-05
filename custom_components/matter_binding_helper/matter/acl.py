@@ -22,6 +22,7 @@ from ..const import (
 )
 from .client import get_client
 from .demo import get_demo_acl, is_demo_mode, set_demo_acl
+from .locks import serialized
 from .models import (
     ACLEntry,
     ACLProvisioningResult,
@@ -41,6 +42,9 @@ if TYPE_CHECKING:
     from matter_server.client import MatterClient
 
 _LOGGER = logging.getLogger(__name__)
+
+# Every ACL read-modify-write on a node is serialized (see locks.py).
+ACL_PATH = f"0/{CLUSTER_ACCESS_CONTROL}/{ATTR_ACL}"
 
 
 def _get_acl_from_node_cache(client: MatterClient, node_id: int) -> list | None:
@@ -692,6 +696,7 @@ async def write_acl(
         )
 
 
+@serialized(ACL_PATH)
 async def add_acl_entry(
     hass: HomeAssistant,
     node_id: int,
@@ -984,6 +989,7 @@ def narrow_acl_entry(
     return narrowed
 
 
+@serialized(ACL_PATH)
 async def remove_acl_entry(
     hass: HomeAssistant,
     node_id: int,
@@ -1136,6 +1142,7 @@ async def provision_acl_for_binding(
     )
 
 
+@serialized(ACL_PATH)
 async def provision_group_acl(
     hass: HomeAssistant,
     node_id: int,
@@ -1199,6 +1206,7 @@ async def provision_group_acl(
         )
 
 
+@serialized(ACL_PATH)
 async def remove_group_acl(
     hass: HomeAssistant,
     node_id: int,

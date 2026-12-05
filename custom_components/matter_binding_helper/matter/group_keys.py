@@ -32,6 +32,7 @@ from ..const import (
 from .client import get_client
 from .demo import is_demo_mode
 from .group_store import get_group_store
+from .locks import attribute_lock, serialized
 from .models import GroupOperationResult
 from .wire import struct_field, unwrap_attr_list, write_fabric_scoped_list
 
@@ -292,6 +293,7 @@ async def _remove_key_sets(
     return removed, errors
 
 
+@serialized(GROUP_KEY_MAP_PATH)
 async def remove_group_key(
     hass: HomeAssistant,
     node_id: int,
@@ -369,6 +371,7 @@ def live_group_key_sets(hass: HomeAssistant) -> dict[int, int]:
     return {r.group_id: r.key_set_id for r in store.list_groups()}
 
 
+@serialized(GROUP_KEY_MAP_PATH)
 async def cleanup_stale_group_keys(
     hass: HomeAssistant,
     node_id: int,
@@ -593,21 +596,24 @@ async def provision_group_key(
         await _key_set_write(hass, client, node_id, key_set_id, epoch_key)
 
         # 2. Map the group id to the key set in GroupKeyMap (read-modify-write).
-        existing = unwrap_attr_list(
-            await client.read_attribute(
-                node_id=node_id, attribute_path=GROUP_KEY_MAP_PATH
-            ),
-            GROUP_KEY_MAP_PATH,
-        )
-        entries = merge_group_key_map(existing, group_id, key_set_id)
-        ok, last_readback = await write_fabric_scoped_list(
-            client,
-            node_id,
-            GROUP_KEY_MAP_PATH,
-            entries,
-            GROUP_KEY_MAP_TAGS,
-            lambda rb: _group_key_map_has(rb, group_id, key_set_id),
-        )
+        # Locked here, not around the whole function: step 1 may run
+        # cleanup_stale_group_keys, which takes the same lock.
+        async with attribute_lock(node_id, GROUP_KEY_MAP_PATH):
+            existing = unwrap_attr_list(
+                await client.read_attribute(
+                    node_id=node_id, attribute_path=GROUP_KEY_MAP_PATH
+                ),
+                GROUP_KEY_MAP_PATH,
+            )
+            entries = merge_group_key_map(existing, group_id, key_set_id)
+            ok, last_readback = await write_fabric_scoped_list(
+                client,
+                node_id,
+                GROUP_KEY_MAP_PATH,
+                entries,
+                GROUP_KEY_MAP_TAGS,
+                lambda rb: _group_key_map_has(rb, group_id, key_set_id),
+            )
         if ok:
             return GroupOperationResult(
                 success=True,
