@@ -1,4 +1,4 @@
-.PHONY: help venv-ha start stop restart logs frontend-build frontend-watch clean devices-start devices-stop devices-logs devices-reset devices-build survey-install survey-deploy survey-serve venv lint format test test-integration
+.PHONY: help start stop restart logs frontend-build frontend-watch clean devices-start devices-stop devices-logs devices-reset devices-build survey-install survey-deploy survey-serve venv lint format test test-integration
 
 # Python virtual environment
 VENV := .venv
@@ -24,6 +24,7 @@ venv: $(VENV)/bin/activate ## Create lint + test env (requirements_dev.txt, no H
 # (requirements.txt) for IDE completion / type checking against HA. HA requires
 # Python >= 3.14.2, which is why the lint/test env (and CI) does not include it.
 HA_PYTHON ?= python3.14
+.PHONY: venv-ha
 venv-ha: ## Create full dev env incl. Home Assistant (Python >= 3.14.2; override HA_PYTHON=...)
 	$(HA_PYTHON) -c 'import sys; sys.exit(0 if sys.version_info >= (3, 14, 2) else "Home Assistant needs Python >= 3.14.2; set HA_PYTHON")'
 	rm -rf $(VENV)
