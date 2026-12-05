@@ -218,5 +218,13 @@ async def _async_setup_telemetry(hass: HomeAssistant, entry: ConfigEntry) -> Non
     )
     entry.async_on_unload(cancel_interval)
 
-    # Schedule initial telemetry after a delay (runs in background)
-    hass.async_create_task(telemetry.schedule_initial_telemetry(hass))
+    # Schedule initial telemetry after a delay. This must be a *background*
+    # task: tasks from ``hass.async_create_task`` are awaited by
+    # ``async_block_till_done`` during bootstrap, so the multi-minute sleep
+    # would hold "Wrapping up startup" open (#119). Entry-scoped background
+    # tasks are also cancelled automatically when the entry unloads.
+    entry.async_create_background_task(
+        hass,
+        telemetry.schedule_initial_telemetry(hass),
+        f"{DOMAIN}_initial_telemetry",
+    )
