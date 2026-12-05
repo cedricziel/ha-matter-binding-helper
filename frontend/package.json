@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "npm run typecheck && rollup -c",
-    "watch": "rollup -c -w",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "watch": "npm run typecheck:watch & rollup -c -w",
+    "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit -p tsconfig.json",
+    "typecheck:watch": "node node_modules/@typescript/native/bin/tsc --noEmit -p tsconfig.json --watch --preserveWatchOutput",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "lint": "eslint src",
