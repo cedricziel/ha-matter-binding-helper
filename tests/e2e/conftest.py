@@ -31,6 +31,7 @@ from websockets.asyncio.client import connect
 from ..conftest import (
     HABootstrapper,
     HAWebSocketClient,
+    compose_image,
     matter_backend,  # noqa: F401 — re-exported so e2e tests parametrize over backends
     matter_backend_image,
 )
@@ -164,9 +165,9 @@ def on_off_switch_container(
 @pytest.fixture(scope="session")
 def ha_container(project_root: Path) -> Generator[DockerContainer, None, None]:
     component = project_root / "custom_components" / "matter_binding_helper"
-    container = _host_container(
-        "ghcr.io/home-assistant/home-assistant:stable", "ha-e2e"
-    ).with_env("TZ", "UTC")
+    container = _host_container(compose_image("homeassistant"), "ha-e2e").with_env(
+        "TZ", "UTC"
+    )
     container.with_volume_mapping(
         str(component),
         "/config/custom_components/matter_binding_helper",
