@@ -114,7 +114,8 @@ GROUP_KEY_SET_BASE = 0x0100
 GROUP_KEY_SET_OWNED_RANGE = range(GROUP_KEY_SET_BASE, 0x1000)
 GROUP_KEY_SECURITY_POLICY_TRUST_FIRST = 0  # GroupKeySecurityPolicyEnum.kTrustFirst
 # Group ids are auto-allocated from this base. Matter reserves group id 0 ("all
-# groups"); the application range is 0x0001-0xFFF7.
+# groups"); the application range is 0x0001-0xFEFF
+# (0xFF00-0xFFFF are reserved universal groups).
 GROUP_ID_BASE = 1
 # GroupKeyManagement attribute IDs
 ATTR_GROUP_KEY_MAP = 0  # GroupKeyMap (list of GroupId -> GroupKeySetID)

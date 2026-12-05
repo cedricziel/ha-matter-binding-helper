@@ -48,6 +48,13 @@ from .telemetry import collect_survey_data
 
 _LOGGER = logging.getLogger(__name__)
 
+# Matter identifier ranges (Matter Core spec). Validated at the API boundary so
+# out-of-range values never reach attribute paths such as "<node>/<ep>/<cluster>".
+NODE_ID = vol.All(vol.Coerce(int), vol.Range(min=1, max=0xFFFF_FFFF_FFFF_FFFF))
+ENDPOINT_ID = vol.All(vol.Coerce(int), vol.Range(min=0, max=0xFFFE))
+CLUSTER_ID = vol.All(vol.Coerce(int), vol.Range(min=0, max=0xFFFF_FFFF))
+GROUP_ID = vol.All(vol.Coerce(int), vol.Range(min=1, max=0xFEFF))
+
 
 async def async_setup(hass: HomeAssistant) -> None:
     """Set up the WebSocket API."""
@@ -105,7 +112,7 @@ async def ws_list_nodes(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "matter_binding_helper/debug_node",
-        vol.Required("node_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
     }
 )
 @websocket_api.async_response
@@ -246,8 +253,8 @@ async def ws_debug_devices(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "matter_binding_helper/debug_bindings",
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
     }
 )
 @websocket_api.async_response
@@ -360,7 +367,7 @@ async def ws_debug_bindings(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "matter_binding_helper/debug_match",
-        vol.Required("node_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
     }
 )
 @websocket_api.async_response
@@ -430,8 +437,8 @@ async def ws_debug_match(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_LIST_BINDINGS,
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
     }
 )
 @websocket_api.async_response
@@ -492,9 +499,9 @@ async def ws_debug_client(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "matter_binding_helper/debug_cluster_commands",
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
-        vol.Optional("cluster_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
+        vol.Optional("cluster_id"): CLUSTER_ID,
     }
 )
 @websocket_api.async_response
@@ -612,9 +619,9 @@ async def ws_debug_cluster_commands(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "matter_binding_helper/debug_cluster_attributes",
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
-        vol.Required("cluster_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
+        vol.Required("cluster_id"): CLUSTER_ID,
     }
 )
 @websocket_api.async_response
@@ -769,8 +776,8 @@ async def ws_debug_cluster_attributes(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "matter_binding_helper/get_eve_schedule",
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
     }
 )
 @websocket_api.async_response
@@ -951,14 +958,14 @@ def _serialize_value(value: Any) -> dict[str, Any]:
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_CREATE_BINDING,
-        vol.Required("source_node_id"): vol.Coerce(int),
-        vol.Required("source_endpoint_id"): vol.Coerce(int),
+        vol.Required("source_node_id"): NODE_ID,
+        vol.Required("source_endpoint_id"): ENDPOINT_ID,
         # Optional per the Binding TargetStruct (Matter core spec 9.6): omitted
         # or null creates a wildcard binding covering every cluster (#335).
-        vol.Optional("cluster_id"): vol.Any(None, vol.Coerce(int)),
-        vol.Optional("target_node_id"): vol.Coerce(int),
-        vol.Optional("target_endpoint_id"): vol.Coerce(int),
-        vol.Optional("target_group_id"): vol.Coerce(int),
+        vol.Optional("cluster_id"): vol.Any(None, CLUSTER_ID),
+        vol.Optional("target_node_id"): NODE_ID,
+        vol.Optional("target_endpoint_id"): ENDPOINT_ID,
+        vol.Optional("target_group_id"): GROUP_ID,
         vol.Optional("verify", default=True): bool,
         vol.Optional("provision_acl", default=True): bool,
         vol.Optional("provision_group", default=True): bool,
@@ -1002,8 +1009,8 @@ async def ws_create_binding(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_VERIFY_BINDINGS,
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
     }
 )
 @websocket_api.async_response
@@ -1039,7 +1046,7 @@ async def ws_verify_bindings(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_LIST_ACL,
-        vol.Required("node_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
     }
 )
 @websocket_api.async_response
@@ -1073,11 +1080,11 @@ async def ws_list_acl(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_PROVISION_ACL,
-        vol.Required("target_node_id"): vol.Coerce(int),
-        vol.Required("target_endpoint_id"): vol.Coerce(int),
-        vol.Required("source_node_id"): vol.Coerce(int),
+        vol.Required("target_node_id"): NODE_ID,
+        vol.Required("target_endpoint_id"): ENDPOINT_ID,
+        vol.Required("source_node_id"): NODE_ID,
         # Omitted/null for a wildcard binding: grants any cluster on the endpoint
-        vol.Optional("cluster_id"): vol.Any(None, vol.Coerce(int)),
+        vol.Optional("cluster_id"): vol.Any(None, CLUSTER_ID),
     }
 )
 @websocket_api.async_response
@@ -1114,10 +1121,10 @@ async def ws_provision_acl(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_REMOVE_ACL,
-        vol.Required("target_node_id"): vol.Coerce(int),
-        vol.Required("source_node_id"): vol.Coerce(int),
-        vol.Optional("target_endpoint_id"): vol.Coerce(int),
-        vol.Optional("cluster_id"): vol.Coerce(int),
+        vol.Required("target_node_id"): NODE_ID,
+        vol.Required("source_node_id"): NODE_ID,
+        vol.Optional("target_endpoint_id"): ENDPOINT_ID,
+        vol.Optional("cluster_id"): CLUSTER_ID,
     }
 )
 @websocket_api.async_response
@@ -1153,8 +1160,8 @@ async def ws_remove_acl(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_PROVISION_ACL_FOR_BINDINGS,
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
     }
 )
 @websocket_api.async_response
@@ -1197,8 +1204,8 @@ async def ws_provision_acl_for_bindings(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_REPAIR_GROUP_BINDINGS,
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
     }
 )
 @websocket_api.async_response
@@ -1236,7 +1243,7 @@ async def ws_repair_group_bindings(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_CLEANUP_GROUP_KEYS,
-        vol.Optional("node_id"): vol.Coerce(int),
+        vol.Optional("node_id"): NODE_ID,
     }
 )
 @websocket_api.async_response
@@ -1270,12 +1277,12 @@ async def ws_cleanup_group_keys(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_DELETE_BINDING,
-        vol.Required("source_node_id"): vol.Coerce(int),
-        vol.Required("source_endpoint_id"): vol.Coerce(int),
-        vol.Optional("target_node_id"): vol.Coerce(int),
-        vol.Optional("target_endpoint_id"): vol.Coerce(int),
-        vol.Optional("target_group_id"): vol.Coerce(int),
-        vol.Optional("cluster_id"): vol.Any(None, vol.Coerce(int)),
+        vol.Required("source_node_id"): NODE_ID,
+        vol.Required("source_endpoint_id"): ENDPOINT_ID,
+        vol.Optional("target_node_id"): NODE_ID,
+        vol.Optional("target_endpoint_id"): ENDPOINT_ID,
+        vol.Optional("target_group_id"): GROUP_ID,
+        vol.Optional("cluster_id"): vol.Any(None, CLUSTER_ID),
         vol.Optional("verify", default=True): bool,
         vol.Optional("remove_acl", default=True): bool,
         vol.Optional("remove_group", default=True): bool,
@@ -1341,9 +1348,9 @@ async def ws_list_groups(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_CREATE_GROUP,
-        vol.Optional("group_id"): vol.Coerce(int),
+        vol.Optional("group_id"): GROUP_ID,
         vol.Required("name"): str,
-        vol.Optional("clusters"): [vol.Coerce(int)],
+        vol.Optional("clusters"): [CLUSTER_ID],
     }
 )
 @websocket_api.async_response
@@ -1372,7 +1379,7 @@ async def ws_create_group(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_DELETE_GROUP,
-        vol.Required("group_id"): vol.Coerce(int),
+        vol.Required("group_id"): GROUP_ID,
     }
 )
 @websocket_api.async_response
@@ -1394,9 +1401,9 @@ async def ws_delete_group(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_ADD_TO_GROUP,
-        vol.Required("group_id"): vol.Coerce(int),
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("group_id"): GROUP_ID,
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
     }
 )
 @websocket_api.async_response
@@ -1420,9 +1427,9 @@ async def ws_add_to_group(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_REMOVE_FROM_GROUP,
-        vol.Required("group_id"): vol.Coerce(int),
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("group_id"): GROUP_ID,
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
     }
 )
 @websocket_api.async_response
@@ -1451,8 +1458,8 @@ async def ws_remove_from_group(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_GET_SCHEDULE,
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
         vol.Optional("days"): vol.All(
             [
                 vol.In(
@@ -1528,8 +1535,8 @@ async def ws_get_schedule(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_SET_SCHEDULE,
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
         vol.Required("days"): vol.All(
             [
                 vol.In(
@@ -1615,8 +1622,8 @@ async def ws_set_schedule(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_TYPE_CLEAR_SCHEDULE,
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
     }
 )
 @websocket_api.async_response
@@ -1670,8 +1677,8 @@ async def ws_debug_telemetry(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "matter_binding_helper/debug_v3_extraction",
-        vol.Required("node_id"): vol.Coerce(int),
-        vol.Required("endpoint_id"): vol.Coerce(int),
+        vol.Required("node_id"): NODE_ID,
+        vol.Required("endpoint_id"): ENDPOINT_ID,
     }
 )
 @websocket_api.async_response
@@ -1809,10 +1816,10 @@ async def ws_debug_v3_extraction(
     {
         vol.Required("type"): WS_TYPE_CREATE_AUTOMATION,
         vol.Required("template_id"): str,
-        vol.Required("source_node_id"): vol.Coerce(int),
-        vol.Required("source_endpoint_id"): vol.Coerce(int),
-        vol.Required("target_node_id"): vol.Coerce(int),
-        vol.Required("target_endpoint_id"): vol.Coerce(int),
+        vol.Required("source_node_id"): NODE_ID,
+        vol.Required("source_endpoint_id"): ENDPOINT_ID,
+        vol.Required("target_node_id"): NODE_ID,
+        vol.Required("target_endpoint_id"): ENDPOINT_ID,
         vol.Optional("source_device_types"): [vol.Coerce(int)],
         vol.Optional("target_device_types"): [vol.Coerce(int)],
         vol.Optional("trigger_entity_id"): str,
