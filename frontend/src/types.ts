@@ -228,19 +228,6 @@ export interface GroupProgressEvent {
 export const EVENT_ACL_PROGRESS = "matter_binding_helper_acl_progress";
 export const EVENT_GROUP_PROGRESS = "matter_binding_helper_group_progress";
 
-export interface ProvisionACLForBindingsResponse {
-  success: boolean;
-  results: Array<{
-    target_node_id: number;
-    target_endpoint_id: number;
-    cluster_id: number;
-    success: boolean;
-    message: string;
-  }>;
-  total: number;
-  succeeded: number;
-}
-
 // Binding wizard types
 export type BindingWizardStep = "binding" | "acl" | "verify";
 

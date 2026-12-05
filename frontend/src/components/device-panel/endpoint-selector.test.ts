@@ -15,7 +15,7 @@ import {
   queryShadowAll,
   TEST_CLUSTERS,
 } from "../../test-utils";
-import type { MatterNode, MatterEndpoint } from "../../types";
+import type { MatterEndpoint } from "../../types";
 
 // Import component (will be created after tests)
 import "./endpoint-selector";

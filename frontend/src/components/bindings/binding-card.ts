@@ -145,8 +145,7 @@ export class BindingCard extends LitElement {
     if (!this.binding) {
       return nothing;
     }
-    const { binding, sourceNode, sourceEndpoint, targetNode, targetEndpoint } =
-      this.binding;
+    const { binding, sourceNode, sourceEndpoint, targetNode } = this.binding;
     const isGroupBinding = binding.target_group_id !== null;
     const clusterName = getClusterName(binding.cluster_id);
     const clusterDesc = getClusterBindingDescription(binding.cluster_id);

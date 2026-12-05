@@ -264,71 +264,6 @@ export const buttonLoadingStyles = css`
 `;
 
 /**
- * Bulk repair modal styles
- */
-export const bulkRepairStyles = css`
-  .bulk-repair-results {
-    max-height: 300px;
-    overflow-y: auto;
-  }
-
-  .bulk-repair-summary {
-    display: flex;
-    gap: 16px;
-    margin-bottom: 16px;
-    padding: 12px;
-    background: var(--secondary-background-color);
-    border-radius: 8px;
-  }
-
-  .bulk-repair-stat {
-    text-align: center;
-  }
-
-  .bulk-repair-stat-value {
-    font-size: 24px;
-    font-weight: 600;
-  }
-
-  .bulk-repair-stat-label {
-    font-size: 12px;
-    color: var(--secondary-text-color);
-  }
-
-  .bulk-repair-stat.success .bulk-repair-stat-value {
-    color: var(--success-color, #4caf50);
-  }
-
-  .bulk-repair-stat.failed .bulk-repair-stat-value {
-    color: var(--error-color, #f44336);
-  }
-
-  .bulk-repair-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px;
-    border-bottom: 1px solid var(--divider-color);
-  }
-
-  .bulk-repair-item:last-child {
-    border-bottom: none;
-  }
-
-  .bulk-repair-item-icon {
-    font-size: 16px;
-  }
-
-  .bulk-repair-item-icon.success {
-    color: var(--success-color, #4caf50);
-  }
-
-  .bulk-repair-item-icon.failed {
-    color: var(--error-color, #f44336);
-  }
-`;
-
-/**
  * Verification result inline styles
  */
 export const verificationResultStyles = css`
@@ -505,7 +440,6 @@ export const miscStyles = [
   automationStyles,
   filterControlStyles,
   buttonLoadingStyles,
-  bulkRepairStyles,
   verificationResultStyles,
   operationStepStyles,
   repairStyles,

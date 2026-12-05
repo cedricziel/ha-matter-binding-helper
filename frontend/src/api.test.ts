@@ -5,8 +5,6 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   provisionACL,
-  removeACL,
-  provisionACLForBindings,
   createBinding,
   deleteBinding,
   cleanupGroupKeys,
@@ -44,84 +42,6 @@ describe("ACL API functions", () => {
         cluster_id: 0x0006,
       });
       expect(result.success).toBe(true);
-    });
-  });
-
-  describe("removeACL", () => {
-    it("calls WebSocket with all parameters", async () => {
-      const mockHass = createMockHass();
-      mockHass.callWS.mockResolvedValue({
-        success: true,
-        message: "ACL removed",
-        acl_entries_count: 1,
-      });
-
-      const result = await removeACL(
-        mockHass as unknown as HomeAssistant,
-        1, // targetNodeId
-        2, // sourceNodeId
-        1, // targetEndpointId
-        0x0008 // clusterId
-      );
-
-      expect(mockHass.callWS).toHaveBeenCalledWith({
-        type: "matter_binding_helper/remove_acl",
-        target_node_id: 1,
-        source_node_id: 2,
-        target_endpoint_id: 1,
-        cluster_id: 0x0008,
-      });
-      expect(result.success).toBe(true);
-    });
-
-    it("calls WebSocket without optional parameters", async () => {
-      const mockHass = createMockHass();
-      mockHass.callWS.mockResolvedValue({
-        success: true,
-        message: "ACL removed",
-        acl_entries_count: 0,
-      });
-
-      await removeACL(
-        mockHass as unknown as HomeAssistant,
-        1, // targetNodeId
-        2 // sourceNodeId - no endpoint or cluster
-      );
-
-      expect(mockHass.callWS).toHaveBeenCalledWith({
-        type: "matter_binding_helper/remove_acl",
-        target_node_id: 1,
-        source_node_id: 2,
-      });
-    });
-  });
-
-  describe("provisionACLForBindings", () => {
-    it("calls bulk repair endpoint", async () => {
-      const mockHass = createMockHass();
-      mockHass.callWS.mockResolvedValue({
-        success: true,
-        results: [
-          { target_node_id: 1, target_endpoint_id: 1, cluster_id: 6, success: true, message: "OK" },
-        ],
-        total: 1,
-        succeeded: 1,
-      });
-
-      const result = await provisionACLForBindings(
-        mockHass as unknown as HomeAssistant,
-        2, // nodeId
-        1 // endpointId
-      );
-
-      expect(mockHass.callWS).toHaveBeenCalledWith({
-        type: "matter_binding_helper/provision_acl_for_bindings",
-        node_id: 2,
-        endpoint_id: 1,
-      });
-      expect(result.success).toBe(true);
-      expect(result.total).toBe(1);
-      expect(result.succeeded).toBe(1);
     });
   });
 

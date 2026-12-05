@@ -9,7 +9,6 @@ import type { MatterNode, MatterEndpoint, BindingWithContext } from './types';
 // Test constants - common Matter cluster IDs
 const CLUSTER_ON_OFF = 0x0006;
 const CLUSTER_LEVEL_CONTROL = 0x0008;
-const CLUSTER_BINDING = 0x001e;
 
 // Helper function to create a minimal MatterNode
 function createNode(
