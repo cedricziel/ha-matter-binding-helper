@@ -85,7 +85,7 @@ export class MatterBindingPanel extends LitElement {
   @state() private _actionInProgress: string | null = null;
   @state() private _pendingBindingRecommendation: BindingRecommendation | null = null;
   @state() private _selectedClusterForBinding: number | null = null;
-  @state() private _pendingManualBinding: { sourceNode: MatterNode; sourceEndpoint: MatterEndpoint; targetNode: MatterNode; targetEndpoint: MatterEndpoint; clusterId: number } | null = null;
+  @state() private _pendingManualBinding: { sourceNode: MatterNode; sourceEndpoint: MatterEndpoint; targetNode: MatterNode; targetEndpoint: MatterEndpoint; clusterId: number | null } | null = null;
   @state() private _pendingDeleteBinding: BindingWithContext | null = null;
   @state() private _automationRecommendations: AutomationRecommendation[] = [];
   @state() private _eveSchedules: Map<number, EveSchedule> = new Map();
@@ -677,7 +677,7 @@ export class MatterBindingPanel extends LitElement {
     this._selectedTargetEndpointId = e.detail.endpointId;
   }
 
-  private _handleCreateDialogCreateBinding(e: CustomEvent<{ targetNodeId?: number; targetEndpointId?: number; targetGroupId?: number; clusterId: number }>) {
+  private _handleCreateDialogCreateBinding(e: CustomEvent<{ targetNodeId?: number; targetEndpointId?: number; targetGroupId?: number; clusterId: number | null }>) {
     const { targetNodeId, targetEndpointId, targetGroupId, clusterId } = e.detail;
 
     if (!this._selectedSourceNode || !this._selectedSourceEndpoint) return;
@@ -710,7 +710,7 @@ export class MatterBindingPanel extends LitElement {
     this._showCreateDialog = false;
   }
 
-  private async _createGroupBinding(targetGroupId: number, clusterId: number): Promise<void> {
+  private async _createGroupBinding(targetGroupId: number, clusterId: number | null): Promise<void> {
     if (!this._selectedSourceNode || !this._selectedSourceEndpoint) return;
     const sourceNode = this._selectedSourceNode;
     const sourceEndpoint = this._selectedSourceEndpoint;
@@ -2314,7 +2314,7 @@ export class MatterBindingPanel extends LitElement {
     sourceEndpoint: MatterEndpoint,
     targetNode: MatterNode,
     targetEndpoint: MatterEndpoint,
-    clusterId: number
+    clusterId: number | null
   ): void {
     this._bindingWizard = {
       currentStep: "binding",

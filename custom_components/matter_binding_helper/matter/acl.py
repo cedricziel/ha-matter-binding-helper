@@ -29,6 +29,7 @@ from .models import (
 )
 from .utils import (
     check_node_available,
+    format_cluster,
     get_cluster_privilege,
     get_user_friendly_error,
     parse_error_type,
@@ -349,7 +350,7 @@ def _acl_entry_dict(
 def build_acl_entry_for_binding(
     source_node_id: int,
     target_endpoint_id: int,
-    cluster_id: int,
+    cluster_id: int | None,
 ) -> dict[str, Any]:
     """Build an ACL entry dict for a binding.
 
@@ -434,7 +435,7 @@ def acl_entry_exists(
 
 def build_group_acl_entry(
     group_id: int,
-    cluster_id: int,
+    cluster_id: int | None,
     target_endpoint_id: int | None = None,
 ) -> dict[str, Any]:
     """Build a group-auth ACL entry for a groupcast binding.
@@ -693,7 +694,7 @@ async def add_acl_entry(
     node_id: int,
     source_node_id: int,
     target_endpoint_id: int,
-    cluster_id: int,
+    cluster_id: int | None,
 ) -> ACLProvisioningResult:
     """Add an ACL entry to allow a source node to access a target endpoint/cluster.
 
@@ -720,11 +721,11 @@ async def add_acl_entry(
         ):
             _LOGGER.info(
                 "add_acl_entry: ACL entry already exists for node %s -> "
-                "node %s ep %s cluster 0x%04X",
+                "node %s ep %s cluster %s",
                 source_node_id,
                 node_id,
                 target_endpoint_id,
-                cluster_id,
+                format_cluster(cluster_id),
             )
             return ACLProvisioningResult(
                 success=True,
@@ -760,11 +761,11 @@ async def add_acl_entry(
         acl_list.append(new_entry)
 
         _LOGGER.info(
-            "add_acl_entry: Adding ACL entry for node %s -> node %s ep %s cluster 0x%04X",
+            "add_acl_entry: Adding ACL entry for node %s -> node %s ep %s cluster %s",
             source_node_id,
             node_id,
             target_endpoint_id,
-            cluster_id,
+            format_cluster(cluster_id),
         )
 
         # Write the updated ACL
@@ -857,13 +858,13 @@ async def add_acl_entry(
         # Exhausted all attempts
         _LOGGER.error(
             "add_acl_entry: VERIFICATION FAILED - ACL entry not found after %d seconds! "
-            "source_node=%s, target_node=%s, endpoint=%s, cluster=0x%04X. "
+            "source_node=%s, target_node=%s, endpoint=%s, cluster=%s. "
             "Device may have rejected the entry silently.",
             ACL_VERIFY_TIMEOUT,
             source_node_id,
             node_id,
             target_endpoint_id,
-            cluster_id,
+            format_cluster(cluster_id),
         )
         # Fire failure event
         hass.bus.async_fire(
@@ -901,6 +902,7 @@ async def remove_acl_entry(
     source_node_id: int,
     target_endpoint_id: int | None = None,
     cluster_id: int | None = None,
+    wildcard_cluster_only: bool = False,
 ) -> ACLProvisioningResult:
     """Remove an ACL entry from a device.
 
@@ -913,6 +915,9 @@ async def remove_acl_entry(
         source_node_id: Source node ID to remove access for
         target_endpoint_id: Specific endpoint (None = match any)
         cluster_id: Specific cluster (None = match any)
+        wildcard_cluster_only: Only remove targets that grant *any* cluster
+            (``cluster`` unset), i.e. the entry a wildcard binding provisioned,
+            leaving cluster-specific grants for other bindings in place.
 
     Returns:
         ACLProvisioningResult indicating success/failure
@@ -951,9 +956,12 @@ async def remove_acl_entry(
                             target_endpoint_id is None
                             or target.endpoint == target_endpoint_id
                         )
-                        cluster_match = (
-                            cluster_id is None or target.cluster == cluster_id
-                        )
+                        if wildcard_cluster_only:
+                            cluster_match = target.cluster is None
+                        else:
+                            cluster_match = (
+                                cluster_id is None or target.cluster == cluster_id
+                            )
 
                         if endpoint_match and cluster_match:
                             should_remove = True
@@ -1005,7 +1013,7 @@ async def provision_acl_for_binding(
     source_node_id: int,
     target_node_id: int,
     target_endpoint_id: int,
-    cluster_id: int,
+    cluster_id: int | None,
 ) -> ACLProvisioningResult:
     """Provision an ACL entry on the target device for a binding.
 
@@ -1024,11 +1032,11 @@ async def provision_acl_for_binding(
         ACLProvisioningResult
     """
     _LOGGER.info(
-        "provision_acl_for_binding: node %s -> node %s ep %s cluster 0x%04X",
+        "provision_acl_for_binding: node %s -> node %s ep %s cluster %s",
         source_node_id,
         target_node_id,
         target_endpoint_id,
-        cluster_id,
+        format_cluster(cluster_id),
     )
 
     return await add_acl_entry(
@@ -1044,7 +1052,7 @@ async def provision_group_acl(
     hass: HomeAssistant,
     node_id: int,
     group_id: int,
-    cluster_id: int,
+    cluster_id: int | None,
     target_endpoint_id: int | None = None,
 ) -> ACLProvisioningResult:
     """Provision a group-auth ACL entry on a groupcast target device.
@@ -1062,10 +1070,10 @@ async def provision_group_acl(
         ):
             _LOGGER.info(
                 "provision_group_acl: group ACL already exists on node %s "
-                "for group %s cluster 0x%04X",
+                "for group %s cluster %s",
                 node_id,
                 group_id,
-                cluster_id,
+                format_cluster(cluster_id),
             )
             return ACLProvisioningResult(
                 success=True,
@@ -1085,11 +1093,10 @@ async def provision_group_acl(
         acl_list.append(build_group_acl_entry(group_id, cluster_id, target_endpoint_id))
 
         _LOGGER.info(
-            "provision_group_acl: adding group ACL on node %s for group %s "
-            "cluster 0x%04X",
+            "provision_group_acl: adding group ACL on node %s for group %s cluster %s",
             node_id,
             group_id,
-            cluster_id,
+            format_cluster(cluster_id),
         )
 
         return await write_acl(hass, node_id, acl_list)
@@ -1109,10 +1116,13 @@ async def remove_group_acl(
     node_id: int,
     group_id: int,
     cluster_id: int | None = None,
+    wildcard_cluster_only: bool = False,
 ) -> ACLProvisioningResult:
     """Remove group-auth ACL entries for a group from a device.
 
-    Admin entries are preserved first to prevent lockout.
+    With ``wildcard_cluster_only`` only entries granting *any* cluster (the
+    grant a wildcard groupcast binding provisioned) are removed. Admin entries
+    are preserved first to prevent lockout.
     """
     try:
         current_entries = await get_acl(hass, node_id)
@@ -1130,7 +1140,11 @@ async def remove_group_acl(
                 and entry.subjects
                 and group_id in entry.subjects
             )
-            if is_group_match and cluster_id is not None:
+            if is_group_match and wildcard_cluster_only:
+                is_group_match = not entry.targets or any(
+                    t.cluster is None for t in entry.targets
+                )
+            elif is_group_match and cluster_id is not None:
                 is_group_match = not entry.targets or any(
                     t.cluster is None or t.cluster == cluster_id for t in entry.targets
                 )

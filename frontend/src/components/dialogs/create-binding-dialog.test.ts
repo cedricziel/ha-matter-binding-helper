@@ -254,6 +254,71 @@ describe("CreateBindingDialog", () => {
       cleanup();
     });
 
+    it("dispatches a wildcard binding (clusterId null) when 'All clusters' is chosen", async () => {
+      element = await fixture<CreateBindingDialog>(html`
+        <matter-create-binding-dialog
+          .open=${true}
+          .sourceNode=${sourceNode}
+          .sourceEndpoint=${sourceEndpoint}
+          .availableNodes=${targetNodes}
+          .selectedTargetNodeId=${2}
+          .selectedTargetEndpointId=${1}
+        ></matter-create-binding-dialog>
+      `);
+      await elementUpdated(element);
+
+      const select = queryShadow(element, 'select[name="cluster"]') as HTMLSelectElement;
+      const values = Array.from(select.options).map((o) => o.value);
+      expect(values).toContain("any");
+
+      select.value = "any";
+      select.dispatchEvent(new Event("change"));
+      await elementUpdated(element);
+      expect(element.shadowRoot?.textContent).toContain("every cluster");
+
+      const { events, cleanup } = captureEvents<{ clusterId: number | null }>(
+        element,
+        "create-binding"
+      );
+      const form = queryShadow(element, "form") as HTMLFormElement;
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+
+      expect(events).toHaveLength(1);
+      expect(events[0].detail.clusterId).toBeNull();
+      cleanup();
+    });
+
+    it("returns to a specific cluster after switching away from 'All clusters'", async () => {
+      element = await fixture<CreateBindingDialog>(html`
+        <matter-create-binding-dialog
+          .open=${true}
+          .sourceNode=${sourceNode}
+          .sourceEndpoint=${sourceEndpoint}
+          .availableNodes=${targetNodes}
+          .selectedTargetNodeId=${2}
+          .selectedTargetEndpointId=${1}
+        ></matter-create-binding-dialog>
+      `);
+      await elementUpdated(element);
+
+      const select = queryShadow(element, 'select[name="cluster"]') as HTMLSelectElement;
+      select.value = "any";
+      select.dispatchEvent(new Event("change"));
+      select.value = String(TEST_CLUSTERS.LEVEL_CONTROL);
+      select.dispatchEvent(new Event("change"));
+      await elementUpdated(element);
+
+      const { events, cleanup } = captureEvents<{ clusterId: number | null }>(
+        element,
+        "create-binding"
+      );
+      const form = queryShadow(element, "form") as HTMLFormElement;
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+
+      expect(events[0].detail.clusterId).toBe(TEST_CLUSTERS.LEVEL_CONTROL);
+      cleanup();
+    });
+
     it("dispatches cancel event on cancel click", async () => {
       element = await fixture<CreateBindingDialog>(html`
         <matter-create-binding-dialog
@@ -492,7 +557,12 @@ describe("CreateBindingDialog", () => {
       );
       const values = options.map((o) => o.value);
       // On/Off (a source client cluster) is filtered out — only Level remains.
-      expect(values).toEqual([String(TEST_CLUSTERS.LEVEL_CONTROL)]);
+      // Concrete clusters are restricted to the group's; the wildcard
+      // ("any cluster") option is always offered in addition.
+      expect(values.filter((v) => v !== "any")).toEqual([
+        String(TEST_CLUSTERS.LEVEL_CONTROL),
+      ]);
+      expect(values).toContain("any");
     });
   });
 });

@@ -115,16 +115,24 @@ def binding_matches(
     return True
 
 
-def get_cluster_privilege(cluster_id: int) -> int:
+def format_cluster(cluster_id: int | None) -> str:
+    """Render a cluster id for logs/messages; None is a wildcard binding."""
+    return "any cluster" if cluster_id is None else f"0x{cluster_id:04X}"
+
+
+def get_cluster_privilege(cluster_id: int | None) -> int:
     """Get the required ACL privilege level for a cluster.
 
     Maps standard Matter cluster IDs to their typical required privilege levels.
     Most control clusters require OPERATE privilege (3).
 
     Args:
-        cluster_id: The Matter cluster ID
+        cluster_id: The Matter cluster ID (None = any cluster, which needs
+            Operate like the typical bound clusters)
 
     Returns:
         The ACL privilege level (1=View, 3=Operate, 4=Manage, 5=Administer)
     """
+    if cluster_id is None:
+        return DEFAULT_CLUSTER_PRIVILEGE
     return CLUSTER_PRIVILEGE_MAP.get(cluster_id, DEFAULT_CLUSTER_PRIVILEGE)

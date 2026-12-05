@@ -22,6 +22,7 @@ from .models import BindingEntry, BindingVerificationResult, OperationErrorType
 from .utils import (
     binding_matches,
     check_node_available,
+    format_cluster,
     get_user_friendly_error,
     parse_error_type,
 )
@@ -439,7 +440,7 @@ async def create_binding(
     hass: HomeAssistant,
     source_node_id: int,
     source_endpoint_id: int,
-    cluster_id: int,
+    cluster_id: int | None,
     target_node_id: int | None = None,
     target_endpoint_id: int | None = None,
     target_group_id: int | None = None,
@@ -453,7 +454,8 @@ async def create_binding(
         hass: Home Assistant instance
         source_node_id: Source Matter node ID
         source_endpoint_id: Source endpoint ID
-        cluster_id: Cluster ID for the binding
+        cluster_id: Cluster ID for the binding, or None for a wildcard binding
+            (the spec's optional Cluster field: "any cluster" on the target)
         target_node_id: Target node ID (for unicast binding)
         target_endpoint_id: Target endpoint ID (for unicast binding)
         target_group_id: Target group ID (for group binding)
@@ -513,12 +515,12 @@ async def create_binding(
 
     try:
         _LOGGER.info(
-            "create_binding: Creating binding from node %s ep %s to node %s ep %s (cluster %s)",
+            "create_binding: Creating binding from node %s ep %s to node %s ep %s (%s)",
             source_node_id,
             source_endpoint_id,
             target_node_id,
             target_endpoint_id,
-            cluster_id,
+            format_cluster(cluster_id),
         )
 
         # Get current bindings
@@ -706,6 +708,23 @@ async def create_binding(
         )
 
 
+def _clusters_to_clean(
+    cluster_id: int | None, deleted_bindings: list[BindingEntry]
+) -> list[int | None]:
+    """Clusters whose access grants a delete should remove.
+
+    An explicit cluster wins; otherwise every distinct cluster among the
+    deleted bindings (None = a wildcard binding's any-cluster grant).
+    """
+    if cluster_id is not None:
+        return [cluster_id]
+    seen: list[int | None] = []
+    for binding in deleted_bindings:
+        if binding.cluster_id not in seen:
+            seen.append(binding.cluster_id)
+    return seen
+
+
 async def delete_binding(
     hass: HomeAssistant,
     source_node_id: int,
@@ -860,14 +879,14 @@ async def delete_binding(
             and target_endpoint_id is not None
             and deleted_bindings
         ):
-            # Use cluster_id from the deleted binding if not provided
-            acl_cluster_id = cluster_id or (
-                deleted_bindings[0].cluster_id if deleted_bindings else None
-            )
-
-            if acl_cluster_id is not None:
+            # Clean up the grant of every deleted binding's cluster. A wildcard
+            # binding (cluster None) provisioned an any-cluster grant; remove
+            # only that one, never other bindings' cluster-specific grants.
+            for acl_cluster_id in _clusters_to_clean(cluster_id, deleted_bindings):
                 _LOGGER.info(
-                    "delete_binding: Removing ACL from target node %s for source node %s",
+                    "delete_binding: Removing ACL (%s) from target node %s "
+                    "for source node %s",
+                    format_cluster(acl_cluster_id),
                     target_node_id,
                     source_node_id,
                 )
@@ -877,26 +896,22 @@ async def delete_binding(
                     source_node_id=source_node_id,
                     target_endpoint_id=target_endpoint_id,
                     cluster_id=acl_cluster_id,
+                    wildcard_cluster_only=acl_cluster_id is None,
                 )
-
                 if not acl_result.success:
                     _LOGGER.warning(
                         "delete_binding: ACL removal failed: %s "
                         "(binding was still deleted)",
                         acl_result.message,
                     )
-                else:
-                    _LOGGER.info("delete_binding: ACL removed successfully")
 
         # Tear down group-auth ACL for a deleted groupcast binding
         elif remove_group and target_group_id is not None and deleted_bindings:
-            group_cluster_id = cluster_id or (
-                deleted_bindings[0].cluster_id if deleted_bindings else None
-            )
-            if group_cluster_id is not None:
+            for group_cluster_id in _clusters_to_clean(cluster_id, deleted_bindings):
                 _LOGGER.info(
-                    "delete_binding: Tearing down groupcast binding to group %s",
+                    "delete_binding: Tearing down groupcast binding to group %s (%s)",
                     target_group_id,
+                    format_cluster(group_cluster_id),
                 )
                 group_result = await teardown_group_for_binding(
                     hass=hass,
@@ -1020,22 +1035,9 @@ async def provision_acls_for_existing_bindings(
             )
             continue
 
-        if binding.cluster_id is None:
-            # Wildcard bindings (cluster_id=None means "any cluster" per Matter spec)
-            # are intentionally skipped because the ACL provisioning functions
-            # (add_acl_entry, provision_acl_for_binding) don't support wildcard clusters.
-            # TODO: Consider adding wildcard cluster ACL support in the future.
-            _LOGGER.debug(
-                "provision_acls_for_existing_bindings: Skipping wildcard binding "
-                "(cluster_id=None means 'any cluster')"
-            )
-            continue
-
-        cluster_label = (
-            f"0x{binding.cluster_id:04X}"
-            if binding.cluster_id is not None
-            else "Any Cluster"
-        )
+        # Wildcard bindings (cluster_id=None, "any cluster" per the spec) get
+        # an any-cluster grant on the target endpoint.
+        cluster_label = format_cluster(binding.cluster_id)
         _LOGGER.info(
             "provision_acls_for_existing_bindings: Processing binding -> "
             "node %s ep %s cluster %s",

@@ -329,7 +329,7 @@ async def provision_group_for_binding(
     hass: HomeAssistant,
     source_node_id: int,
     group_id: int,
-    cluster_id: int,
+    cluster_id: int | None,
 ) -> GroupOperationResult:
     """Provision everything a groupcast binding A -> Group G needs to function.
 
@@ -413,7 +413,7 @@ async def provision_group_for_binding(
 async def teardown_group_for_binding(
     hass: HomeAssistant,
     group_id: int,
-    cluster_id: int,
+    cluster_id: int | None,
 ) -> GroupOperationResult:
     """Remove the per-member group-auth ACL for a deleted groupcast binding.
 
@@ -433,7 +433,13 @@ async def teardown_group_for_binding(
         )
 
     for member in record.members:
-        result = await remove_group_acl(hass, member["node_id"], group_id, cluster_id)
+        result = await remove_group_acl(
+            hass,
+            member["node_id"],
+            group_id,
+            cluster_id,
+            wildcard_cluster_only=cluster_id is None,
+        )
         if not result.success:
             _LOGGER.warning(
                 "teardown_group_for_binding: ACL removal failed on node %s: %s",
