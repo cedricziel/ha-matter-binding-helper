@@ -35,6 +35,33 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+# Endpoints whose last binding read failed. The coordinator polls every ~30s,
+# so a device that advertises the Binding cluster but can't serve the attribute
+# (sleepy Thread devices, partial implementations) would otherwise log a full
+# traceback on every poll (#396). Log once per failure streak, then at debug.
+_failed_binding_reads: set[tuple[int, int]] = set()
+
+
+def _log_binding_read_failure(node_id: int, endpoint_id: int, err: Exception) -> None:
+    """Log a binding read failure once per streak, then at debug level."""
+    key = (node_id, endpoint_id)
+    if key in _failed_binding_reads:
+        _LOGGER.debug(
+            "Still unable to read bindings for node %s endpoint %s: %s",
+            node_id,
+            endpoint_id,
+            err,
+        )
+        return
+    _failed_binding_reads.add(key)
+    _LOGGER.warning(
+        "Unable to read bindings for node %s endpoint %s: %s. "
+        "Further failures for this endpoint are logged at debug level",
+        node_id,
+        endpoint_id,
+        err,
+    )
+
 
 async def get_bindings(
     hass: HomeAssistant, node_id: int, endpoint_id: int
@@ -67,6 +94,7 @@ async def get_bindings(
                 node_id,
                 endpoint_id,
             )
+            _failed_binding_reads.discard((node_id, endpoint_id))
             return bindings_from_cache
 
         # Fall back to reading via read_attribute API
@@ -97,14 +125,10 @@ async def get_bindings(
         if isinstance(result, dict) and attribute_path in result:
             result = result[attribute_path]
         bindings = _parse_binding_value(node_id, endpoint_id, result)
-    except Exception as err:
-        _LOGGER.error(
-            "Error reading bindings for node %s endpoint %s: %s",
-            node_id,
-            endpoint_id,
-            err,
-            exc_info=True,
-        )
+    except Exception as err:  # noqa: BLE001 - best-effort read, any SDK error
+        _log_binding_read_failure(node_id, endpoint_id, err)
+    else:
+        _failed_binding_reads.discard((node_id, endpoint_id))
 
     _LOGGER.debug(
         "get_bindings: Returning %d bindings for node %s ep %s",
