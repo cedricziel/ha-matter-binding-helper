@@ -28,11 +28,28 @@ def _hass(fake: FakeMatterClient):
     return hass
 
 
-def _existing(fake: FakeMatterClient, *clusters: int) -> None:
+# python-matter-server reports camelCase field names; matter.js (matterjs-server)
+# reports the Binding TargetStruct keyed by numeric TLV tags.
+SHAPES = {
+    "python": ("node", "endpoint", "cluster", "fabricIndex"),
+    "matterjs": ("1", "3", "4", "254"),
+}
+
+
+@pytest.fixture(params=sorted(SHAPES))
+def shape(request):
+    return request.param
+
+
+def _existing(fake: FakeMatterClient, *clusters: int, shape: str = "python") -> None:
+    node, endpoint, cluster, fabric = SHAPES[shape]
     fake.attrs[(SOURCE, BINDING_PATH)] = [
-        {"node": TARGET, "endpoint": EP, "cluster": c, "fabricIndex": 1}
-        for c in clusters
+        {node: TARGET, endpoint: EP, cluster: c, fabric: 1} for c in clusters
     ]
+
+
+def _clusters(fake: FakeMatterClient) -> list:
+    return [e.get("cluster", e.get("4")) for e in fake.attrs[(SOURCE, BINDING_PATH)]]
 
 
 async def _create(hass, cluster_id):
@@ -86,21 +103,20 @@ async def test_read_failure_aborts_create_without_writing():
 
 
 @pytest.mark.asyncio
-async def test_create_appends_to_existing_bindings():
+async def test_create_appends_to_existing_bindings(shape):
     fake = FakeMatterClient(node_ids=(SOURCE, TARGET))
-    _existing(fake, ON_OFF)
+    _existing(fake, ON_OFF, shape=shape)
 
     result = await _create(_hass(fake), LEVEL)
 
     assert result.success, result.message
-    written = fake.attrs[(SOURCE, BINDING_PATH)]
-    assert [e["cluster"] for e in written] == [ON_OFF, LEVEL]
+    assert _clusters(fake) == [ON_OFF, LEVEL]
 
 
 @pytest.mark.asyncio
-async def test_identical_binding_is_not_duplicated():
+async def test_identical_binding_is_not_duplicated(shape):
     fake = FakeMatterClient(node_ids=(SOURCE, TARGET))
-    _existing(fake, ON_OFF)
+    _existing(fake, ON_OFF, shape=shape)
     before = list(fake.attrs[(SOURCE, BINDING_PATH)])
 
     result = await _create(_hass(fake), ON_OFF)
@@ -111,16 +127,14 @@ async def test_identical_binding_is_not_duplicated():
 
 
 @pytest.mark.asyncio
-async def test_wildcard_is_not_a_duplicate_of_a_specific_binding():
+async def test_wildcard_is_not_a_duplicate_of_a_specific_binding(shape):
     fake = FakeMatterClient(node_ids=(SOURCE, TARGET))
-    _existing(fake, ON_OFF)
+    _existing(fake, ON_OFF, shape=shape)
 
     result = await _create(_hass(fake), None)
 
     assert result.success, result.message
-    written = fake.attrs[(SOURCE, BINDING_PATH)]
-    assert len(written) == 2
-    assert "cluster" not in written[1]  # wildcard: cluster omitted
+    assert _clusters(fake) == [ON_OFF, None]  # wildcard: cluster omitted
 
 
 @pytest.mark.asyncio
@@ -144,3 +158,22 @@ async def test_strict_read_raises_on_failure():
     fake.read_attribute = failing_read
     with pytest.raises(bindings.BindingReadError):
         await bindings.read_bindings_strict(_hass(fake), SOURCE, EP)
+
+
+@pytest.mark.asyncio
+async def test_matterjs_no_values_error_aborts_create():
+    """matterjs-server raises "Failed to read attribute: no values returned"."""
+    fake = FakeMatterClient(node_ids=(SOURCE, TARGET), backend="matterjs")
+    _existing(fake, ON_OFF, shape="matterjs")
+    real_read = fake.read_attribute
+
+    async def no_values(node_id, attribute_path):
+        if attribute_path == BINDING_PATH:
+            raise RuntimeError("Failed to read attribute: no values returned")
+        return await real_read(node_id=node_id, attribute_path=attribute_path)
+
+    fake.read_attribute = no_values
+    result = await _create(_hass(fake), LEVEL)
+
+    assert not result.success
+    assert _clusters(fake) == [ON_OFF]
