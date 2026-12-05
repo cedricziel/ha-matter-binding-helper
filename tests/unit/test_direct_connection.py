@@ -115,3 +115,107 @@ async def test_connection_times_out_when_never_ready(_fake_matter_server):
     with pytest.raises(TimeoutError):
         await conn.async_connect()
     assert conn.client is None  # cleaned up
+
+
+class _DroppingClient(_FakeMatterClient):
+    """Becomes ready, then the read loop dies (e.g. matter-server restarted)."""
+
+    drop = None  # asyncio.Event set by the test to kill the listener
+
+    async def start_listening(self, init_ready):
+        self.listening = True
+        init_ready.set()
+        await type(self).drop.wait()
+        raise ConnectionError("Connection closed")
+
+
+def _reload_hass():
+    hass = MagicMock()
+    hass.async_create_background_task = lambda coro, name: asyncio.ensure_future(coro)
+    return hass
+
+
+@pytest.mark.asyncio
+async def test_listener_death_clears_client_and_schedules_reload(_fake_matter_server):
+    connection = _fake_matter_server
+    _DroppingClient.drop = asyncio.Event()
+    sys.modules["matter_server.client"].MatterClient = _DroppingClient
+    hass = _reload_hass()
+
+    conn = connection.DirectMatterConnection(hass, "ws://x/ws", entry_id="e1")
+    await conn.async_connect()
+    assert conn.client is not None
+
+    _DroppingClient.drop.set()
+    for _ in range(5):
+        await asyncio.sleep(0)
+
+    assert conn.client is None  # no stale client handed to callers
+    hass.config_entries.async_schedule_reload.assert_called_once_with("e1")
+
+
+@pytest.mark.asyncio
+async def test_intentional_disconnect_does_not_schedule_reload(_fake_matter_server):
+    connection = _fake_matter_server
+    _DroppingClient.drop = asyncio.Event()
+    sys.modules["matter_server.client"].MatterClient = _DroppingClient
+    hass = _reload_hass()
+
+    conn = connection.DirectMatterConnection(hass, "ws://x/ws", entry_id="e1")
+    await conn.async_connect()
+    await conn.async_disconnect()
+    for _ in range(5):
+        await asyncio.sleep(0)
+
+    hass.config_entries.async_schedule_reload.assert_not_called()
+
+
+class _GracefulCloseClient(_FakeMatterClient):
+    """matterjs-server shutdown: ws.close(1001) -> start_listening returns.
+
+    python-matter-server's client swallows ConnectionClosed inside
+    start_listening, so a graceful server close ends the loop without raising.
+    """
+
+    drop = None
+
+    async def start_listening(self, init_ready):
+        init_ready.set()
+        await type(self).drop.wait()
+
+
+@pytest.mark.asyncio
+async def test_graceful_server_close_schedules_reload(_fake_matter_server):
+    connection = _fake_matter_server
+    _GracefulCloseClient.drop = asyncio.Event()
+    sys.modules["matter_server.client"].MatterClient = _GracefulCloseClient
+    hass = _reload_hass()
+
+    conn = connection.DirectMatterConnection(hass, "ws://x/ws", entry_id="e1")
+    await conn.async_connect()
+    _GracefulCloseClient.drop.set()
+    for _ in range(5):
+        await asyncio.sleep(0)
+
+    assert conn.client is None
+    hass.config_entries.async_schedule_reload.assert_called_once_with("e1")
+
+
+@pytest.mark.asyncio
+async def test_connect_fails_fast_when_server_closes_before_ready(_fake_matter_server):
+    """matterjs-server closes new sockets with 1001 while shutting down."""
+    connection = _fake_matter_server
+
+    class _ClosedImmediately(_FakeMatterClient):
+        async def start_listening(self, init_ready):
+            return  # closed before sending the initial node dump
+
+    sys.modules["matter_server.client"].MatterClient = _ClosedImmediately
+    hass = _reload_hass()
+    conn = connection.DirectMatterConnection(hass, "ws://x/ws", entry_id="e1")
+
+    # Must not sit out LISTEN_READY_TIMEOUT (30s) before setup can retry.
+    with pytest.raises(ConnectionError):
+        await asyncio.wait_for(conn.async_connect(), timeout=1)
+    assert conn.client is None
+    hass.config_entries.async_schedule_reload.assert_not_called()

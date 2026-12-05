@@ -76,7 +76,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         from .matter.connection import DirectMatterConnection
 
-        connection = DirectMatterConnection(hass, server_url)
+        connection = DirectMatterConnection(hass, server_url, entry.entry_id)
         try:
             await connection.async_connect()
         except Exception as err:
