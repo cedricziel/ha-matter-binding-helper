@@ -62,6 +62,9 @@ make lint              # Run ruff check
 make format            # Run ruff format
 ```
 
+`make venv` (used by `lint`/`test`) installs `requirements_dev.txt` only, without Home Assistant, on any Python 3.11+.
+`make venv-ha` adds `requirements.txt` (homeassistant), which needs Python >= 3.14.2 (`HA_PYTHON=...`).
+
 ### Testing with Real HA Instance
 
 The `matter.sh` script connects to a real HA instance via WebSocket (credentials in `.env`):

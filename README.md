@@ -100,7 +100,7 @@ make clean             # Clean everything
 
 #### Prerequisites
 
-- Python 3.11+
+- Python 3.11+ (3.14.2+ for the optional full Home Assistant env)
 - Node.js 24+ (CI and release builds use Node 24)
 - Docker & Docker Compose (for containerized development)
 
@@ -111,9 +111,15 @@ make clean             # Clean everything
 python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 
-# Install dependencies
+# Install lint + test dependencies
 pip install -r requirements_dev.txt
 ```
+
+`make venv` does the same in `.venv`, and `make test` / `make lint` use it.
+Home Assistant itself (`requirements.txt`) is **not** part of that env. It needs
+Python 3.14.2+ and isn't required by the unit tests. For a full env with HA installed
+(IDE completion), use `make venv-ha` (set `HA_PYTHON=/path/to/python3.14` if
+`python3.14` isn't on your PATH).
 
 #### Frontend Setup
 
