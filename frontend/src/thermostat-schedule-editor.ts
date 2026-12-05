@@ -5,7 +5,7 @@
  * Reads/writes directly to the Matter device - no separate HA persistence needed.
  */
 
-import { LitElement, html, css, nothing } from "lit";
+import { LitElement, html, css, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type {
   HomeAssistant,
@@ -498,12 +498,32 @@ export class ThermostatScheduleEditor extends LitElement {
     }
   `;
 
-  connectedCallback() {
-    super.connectedCallback();
-    this._loadSchedule();
+  // Identity of the device whose schedule is shown, and a token so responses
+  // for a previously selected device are discarded.
+  private _loadedKey: string | null = null;
+  private _loadSeq = 0;
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (!changed.has("node") && !changed.has("endpoint")) return;
+    if (!this.node || !this.endpoint) return;
+
+    // Lit reuses this element when the panel switches thermostats; reload
+    // (and drop the previous device's state) whenever the target changes.
+    const key = `${this.node.node_id}/${this.endpoint.endpoint_id}`;
+    if (key === this._loadedKey) return;
+    this._loadedKey = key;
+
+    this._schedule = null;
+    this._selectedDays = new Set(WEEKDAYS);
+    this._transitions = [];
+    this._hasChanges = false;
+    this._success = null;
+    void this._loadSchedule();
   }
 
   private async _loadSchedule() {
+    const seq = ++this._loadSeq;
     this._loading = true;
     this._error = null;
     this._notSupported = false;
@@ -528,6 +548,7 @@ export class ThermostatScheduleEditor extends LitElement {
         this.node.node_id,
         this.endpoint.endpoint_id
       );
+      if (seq !== this._loadSeq) return;
 
       if (response.schedule) {
         this._schedule = response.schedule;
@@ -537,6 +558,7 @@ export class ThermostatScheduleEditor extends LitElement {
         this._hasChanges = false;
       }
     } catch (err: unknown) {
+      if (seq !== this._loadSeq) return;
       console.error("Failed to load schedule - full error:", JSON.stringify(err, null, 2));
       console.error("Failed to load schedule - raw:", err);
 
@@ -562,7 +584,9 @@ export class ThermostatScheduleEditor extends LitElement {
 
       this._error = `Failed to load schedule: ${message}`;
     } finally {
-      this._loading = false;
+      if (seq === this._loadSeq) {
+        this._loading = false;
+      }
     }
   }
 
