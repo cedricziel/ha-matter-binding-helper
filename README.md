@@ -101,7 +101,7 @@ make clean             # Clean everything
 #### Prerequisites
 
 - Python 3.11+
-- Node.js 18+
+- Node.js 24+ (CI and release builds use Node 24)
 - Docker & Docker Compose (for containerized development)
 
 #### Backend Setup
