@@ -91,15 +91,20 @@ services:
     profiles:
       - devices
 
-  # Frontend development with hot reload
+  # Frontend development with hot reload.
+  # rollup writes to ../custom_components/matter_binding_helper/frontend relative
+  # to the frontend dir, so mirror the repo layout under /repo to make that path
+  # resolve to the host's bundle folder. node_modules lives in a named volume so
+  # the container's (musl) native binaries don't clobber a host install.
   frontend-dev:
     container_name: ha-matter-binding-helper-frontend
-    image: node:20-alpine
-    working_dir: /app
+    image: node:24.23.0-alpine
+    working_dir: /repo/frontend
     volumes:
-      - ./frontend:/app
-      - ./custom_components/matter_binding_helper/frontend:/output
-    command: sh -c "npm install && npm run watch"
+      - ./frontend:/repo/frontend
+      - frontend-node-modules:/repo/frontend/node_modules
+      - ./custom_components/matter_binding_helper/frontend:/repo/custom_components/matter_binding_helper/frontend
+    command: sh -c "npm ci && npm run watch"
     profiles:
       - dev
 
@@ -112,3 +117,5 @@ volumes:
     name: dimmable-light-data
   on-off-switch-data:
     name: on-off-switch-data
+  frontend-node-modules:
+    name: frontend-node-modules
