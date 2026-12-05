@@ -207,8 +207,19 @@ homeassistant_helpers_aiohttp_client = _create_mock_module(
 )
 homeassistant_loader = _create_mock_module("homeassistant.loader")
 
+
+def _mock_websocket_command(schema):
+    """Mirror websocket_api.websocket_command: attach the schema to the handler."""
+
+    def decorator(func):
+        func._ws_schema = schema
+        return func
+
+    return decorator
+
+
 # Set up websocket_api decorators
-homeassistant_components_websocket_api.websocket_command = lambda x: lambda f: f
+homeassistant_components_websocket_api.websocket_command = _mock_websocket_command
 homeassistant_components_websocket_api.async_response = lambda f: f
 homeassistant_components_websocket_api.async_register_command = MagicMock()
 
@@ -250,14 +261,6 @@ sys.modules["homeassistant.helpers.aiohttp_client"] = (
     homeassistant_helpers_aiohttp_client
 )
 sys.modules["homeassistant.loader"] = homeassistant_loader
-
-# Mock voluptuous (used by api.py)
-voluptuous = _create_mock_module("voluptuous")
-voluptuous.Required = lambda x: x
-voluptuous.Optional = lambda x, default=None: x
-voluptuous.Coerce = lambda x: x
-sys.modules["voluptuous"] = voluptuous
-
 # aiohttp ships with Home Assistant but isn't a test dependency; telemetry.py
 # imports it, so provide a minimal stand-in when it isn't installed.
 try:
