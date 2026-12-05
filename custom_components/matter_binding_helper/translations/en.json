@@ -41,5 +41,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "missing_frontend_bundle": {
+      "title": "Matter Binding Helper panel files are missing",
+      "description": "The built panel file `{path}` was not found, so the Matter Bindings panel cannot load (\"Unable to load custom panel\").\n\nThis happens when the integration is installed from GitHub's \"Source code\" archive or a git checkout. Install it via HACS, or download the `matter_binding_helper.zip` asset from the latest release, extract it into `custom_components/matter_binding_helper/`, and restart Home Assistant."
+    }
   }
 }
