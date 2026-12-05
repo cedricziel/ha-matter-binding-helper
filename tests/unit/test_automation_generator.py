@@ -573,3 +573,109 @@ def test_concurrent_yaml_appends_do_not_lose_automations(tmp_path):
     with open(path, encoding="utf-8") as f:
         written = yaml.safe_load(f)
     assert sorted(a["id"] for a in written) == sorted(c["id"] for c in configs)
+
+
+def _make_create_hass(tmp_path, loaded_entity_id="automation.created"):
+    """Build a hass mock wired to a real automations.yaml in tmp_path."""
+    from unittest.mock import AsyncMock
+
+    hass = MagicMock()
+    hass.config.path = lambda *p: str(tmp_path.joinpath(*p))
+
+    async def _run(func, *args):
+        return func(*args)
+
+    hass.async_add_executor_job = _run
+    hass.services.async_call = AsyncMock()
+    ent_reg = MagicMock()
+    ent_reg.async_get_entity_id.return_value = loaded_entity_id
+    return hass, ent_reg
+
+
+@pytest.mark.asyncio
+class TestCreateAutomation:
+    """create_automation writes automations.yaml the way HA's editor does."""
+
+    async def _create(self, hass, ent_reg, config):
+        from custom_components.matter_binding_helper import automation_generator
+
+        with patch(
+            "homeassistant.helpers.entity_registry.async_get", return_value=ent_reg
+        ):
+            return await automation_generator.create_automation(hass, config)
+
+    async def test_appends_to_existing_automations_and_reloads(self, tmp_path):
+        import yaml
+
+        (tmp_path / "automations.yaml").write_text(
+            yaml.safe_dump([{"id": "existing", "alias": "Existing"}])
+        )
+        hass, ent_reg = _make_create_hass(tmp_path)
+
+        success, automation_id, _ = await self._create(
+            hass, ent_reg, {"id": "new1", "alias": "New"}
+        )
+
+        assert success is True
+        assert automation_id == "new1"
+        written = yaml.safe_load((tmp_path / "automations.yaml").read_text())
+        assert [a["id"] for a in written] == ["existing", "new1"]
+        hass.services.async_call.assert_awaited_once_with(
+            "automation", "reload", {"id": "new1"}, blocking=True
+        )
+        ent_reg.async_get_entity_id.assert_called_once_with(
+            "automation", "automation", "new1"
+        )
+
+    async def test_uses_ha_yaml_loader_and_atomic_writer(self, tmp_path):
+        import homeassistant.util.file as ha_file
+        import homeassistant.util.yaml as ha_yaml
+
+        (tmp_path / "automations.yaml").write_text("[]\n")
+        hass, ent_reg = _make_create_hass(tmp_path)
+
+        with (
+            patch.object(ha_yaml, "load_yaml", wraps=ha_yaml.load_yaml) as load,
+            patch.object(
+                ha_file,
+                "write_utf8_file_atomic",
+                wraps=ha_file.write_utf8_file_atomic,
+            ) as write,
+        ):
+            success, _, _ = await self._create(hass, ent_reg, {"id": "x"})
+
+        assert success is True
+        load.assert_called_once()
+        write.assert_called_once()
+
+    async def test_reports_failure_when_automations_yaml_not_loaded(self, tmp_path):
+        hass, ent_reg = _make_create_hass(tmp_path, loaded_entity_id=None)
+
+        success, automation_id, message = await self._create(
+            hass, ent_reg, {"id": "orphan"}
+        )
+
+        assert success is False
+        assert automation_id == "orphan"
+        assert "automations.yaml" in message
+
+    async def test_reports_failure_when_reload_fails(self, tmp_path):
+        hass, ent_reg = _make_create_hass(tmp_path)
+        hass.services.async_call.side_effect = Exception("Service not found")
+
+        success, _, message = await self._create(hass, ent_reg, {"id": "y"})
+
+        assert success is False
+        assert "Service not found" in message
+
+    async def test_unreadable_file_is_not_overwritten(self, tmp_path):
+        path = tmp_path / "automations.yaml"
+        original = "- id: a\n  alias: [unterminated\n"
+        path.write_text(original)
+        hass, ent_reg = _make_create_hass(tmp_path)
+
+        success, _, _ = await self._create(hass, ent_reg, {"id": "z"})
+
+        assert success is False
+        assert path.read_text() == original
+        hass.services.async_call.assert_not_awaited()
