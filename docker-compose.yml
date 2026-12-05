@@ -100,7 +100,7 @@ services:
   # the container's (musl) native binaries don't clobber a host install.
   frontend-dev:
     container_name: ha-matter-binding-helper-frontend
-    image: node:24.23.0-alpine
+    image: node:26.13.1-alpine
     working_dir: /repo/frontend
     volumes:
       - ./frontend:/repo/frontend
