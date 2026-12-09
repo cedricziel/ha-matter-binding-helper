@@ -8,4 +8,4 @@ docker>=7.2.0
 # Fixtures read pinned image tags from docker-compose.yml. Keep the floor at or
 # below homeassistant's exact pyyaml pin, or requirements.txt stops co-installing.
 pyyaml>=6.0.3
-voluptuous>=0.15.2  # real WebSocket schemas in unit tests (api.py)
+voluptuous>=0.16.0  # real WebSocket schemas in unit tests (api.py)
