@@ -24,7 +24,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.11.0",
     "happy-dom": "^21.0.4",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "rollup": "^4.69.3",
     "rollup-plugin-esbuild": "^6.2.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
