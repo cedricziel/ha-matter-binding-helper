@@ -3,7 +3,7 @@ services:
     container_name: ha-matter-binding-helper-dev
     # Pinned so upstream releases can't silently change what CI tests; Dependabot
     # (docker-compose ecosystem) bumps it, and the test fixtures read this tag.
-    image: ghcr.io/home-assistant/home-assistant:2026.12.0
+    image: ghcr.io/home-assistant/home-assistant:2026.12.1
     volumes:
       # Mount custom component for development
       - ./custom_components/matter_binding_helper:/config/custom_components/matter_binding_helper:ro
