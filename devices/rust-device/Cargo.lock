@@ -83,7 +83,7 @@ version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc"
 dependencies = [
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -94,7 +94,7 @@ checksum = "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -843,7 +843,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1747,7 +1747,7 @@ dependencies = [
 [[package]]
 name = "rs-matter"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "bitflags 2.10.0",
  "defmt",
@@ -1776,7 +1776,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-bdx"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "defmt",
  "log",
@@ -1790,7 +1790,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-cert"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "defmt",
  "der",
@@ -1807,7 +1807,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-codegen"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "convert_case",
  "miette",
@@ -1826,7 +1826,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-crypto"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "aes",
  "ccm",
@@ -1855,7 +1855,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-dm"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "async-channel",
  "bitflags 2.10.0",
@@ -1890,7 +1890,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-dm-clusters"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "bitflags 2.10.0",
  "defmt",
@@ -1905,7 +1905,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-dm-core"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "cfg-if",
  "defmt",
@@ -1922,7 +1922,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-im"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "defmt",
  "log",
@@ -1939,7 +1939,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-im-core"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "defmt",
  "log",
@@ -1954,7 +1954,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-macros"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -1965,7 +1965,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-node"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "defmt",
  "log",
@@ -1985,7 +1985,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-node-core"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "bitflags 2.10.0",
  "cfg-if",
@@ -2006,7 +2006,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-onboard"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "defmt",
  "log",
@@ -2024,7 +2024,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-pairing"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "defmt",
  "log",
@@ -2038,7 +2038,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-respond"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "defmt",
  "log",
@@ -2054,7 +2054,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-sc"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "defmt",
  "log",
@@ -2074,7 +2074,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-stack"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "async-io",
  "cfg-if",
@@ -2098,7 +2098,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-tlv"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "defmt",
  "log",
@@ -2113,7 +2113,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-transport"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "async-channel",
  "async-io",
@@ -2145,7 +2145,7 @@ dependencies = [
 [[package]]
 name = "rs-matter-utils"
 version = "0.5.1"
-source = "git+https://github.com/project-chip/rs-matter#90e078a2bd1c4c9293e95248ae1bd6ad0afd3985"
+source = "git+https://github.com/project-chip/rs-matter#59cf2953a9e37da1f234137f94f3c2dad43e894a"
 dependencies = [
  "bitflags 2.10.0",
  "critical-section",
@@ -2187,7 +2187,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2317,7 +2317,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2427,7 +2427,7 @@ dependencies = [
  "getrandom 0.3.4",
  "once_cell",
  "rustix",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
