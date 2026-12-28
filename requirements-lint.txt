@@ -1,2 +1,2 @@
 # Linting and formatting (single source of truth for local dev and CI)
-ruff>=0.17.7,<0.18
+ruff>=0.17.8,<0.18
