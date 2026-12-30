@@ -2,7 +2,7 @@
 pytest>=9.2.0
 pytest-asyncio>=1.5.0
 websockets>=17.4
-testcontainers>=4.15.0
+testcontainers>=4.16.0
 requests>=2.34.2
 docker>=7.2.0
 # Fixtures read pinned image tags from docker-compose.yml. Keep the floor at or
