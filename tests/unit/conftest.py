@@ -181,15 +181,19 @@ sys.modules["homeassistant.components.http"] = homeassistant_components_http
 matter_server = _create_mock_module("matter_server")
 matter_server_client = _create_mock_module("matter_server.client")
 matter_server_common = _create_mock_module("matter_server.common")
+matter_server_common_errors = _create_mock_module("matter_server.common.errors")
 matter_server_common_models = _create_mock_module("matter_server.common.models")
 matter_server.client = matter_server_client
 matter_server.common = matter_server_common
+matter_server.common.errors = matter_server_common_errors
 matter_server.common.models = matter_server_common_models
+matter_server_common_errors.NodeNotExists = type("NodeNotExists", (Exception,), {})
 matter_server_client.MatterClient = MagicMock
 
 sys.modules["matter_server"] = matter_server
 sys.modules["matter_server.client"] = matter_server_client
 sys.modules["matter_server.common"] = matter_server_common
+sys.modules["matter_server.common.errors"] = matter_server_common_errors
 sys.modules["matter_server.common.models"] = matter_server_common_models
 
 # Mock additional homeassistant modules needed for automation_generator
