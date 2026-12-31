@@ -9,9 +9,10 @@ simulates a small key-set table.
 
 import itertools
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from matter_server.common.errors import NodeNotExists
 
 from custom_components.matter_binding_helper.const import DOMAIN
 from custom_components.matter_binding_helper.matter.group_keys import (
@@ -30,6 +31,7 @@ from custom_components.matter_binding_helper.matter.groups import (
     cleanup_group_keys,
     create_group,
     delete_group,
+    get_groups,
     remove_from_group,
 )
 
@@ -164,6 +166,38 @@ async def test_remove_member_keeps_key_set_shared_with_other_group(hass, fake):
 
     assert fake.group_key_map(NODE) == [(7, 0x100)]
     assert fake.key_sets[NODE] == {0, 0x100}  # still referenced by group 7
+
+
+@pytest.mark.asyncio
+async def test_remove_deleted_node_drops_member(hass, fake, monkeypatch):
+    await create_group(hass, 1, "Lights")
+    assert (await add_to_group(hass, 1, NODE, 1)).success
+    send = AsyncMock(side_effect=NodeNotExists(f"Node {NODE} does not exist"))
+    read = AsyncMock(side_effect=NodeNotExists(f"Node {NODE} does not exist"))
+    monkeypatch.setattr(fake, "send_device_command", send)
+    monkeypatch.setattr(fake, "read_attribute", read)
+
+    result = await remove_from_group(hass, 1, NODE, 1)
+
+    assert result.success, result.message
+    assert (await get_groups(hass))[0].members == []
+    # No key cleanup: the client sent only RemoveGroup and didn't read GroupKeyMap.
+    send.assert_awaited_once()
+    read.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_remove_offline_node_keeps_member(hass, fake, monkeypatch):
+    await create_group(hass, 1, "Lights")
+    assert (await add_to_group(hass, 1, NODE, 1)).success
+    send = AsyncMock(side_effect=Exception(f"Node {NODE} is not (yet) available."))
+    monkeypatch.setattr(fake, "send_device_command", send)
+
+    result = await remove_from_group(hass, 1, NODE, 1)
+
+    assert result.success is False
+    assert result.error_code == "device_error"
+    assert (await get_groups(hass))[0].members == [{"node_id": NODE, "endpoint_id": 1}]
 
 
 @pytest.mark.asyncio

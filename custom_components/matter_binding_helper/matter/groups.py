@@ -323,7 +323,12 @@ async def add_to_group(
 async def remove_from_group(
     hass: HomeAssistant, group_id: int, node_id: int, endpoint_id: int
 ) -> GroupOperationResult:
-    """Remove an endpoint from a group via ``Groups.RemoveGroup``."""
+    """Remove an endpoint from a group via ``Groups.RemoveGroup``.
+
+    A node deleted from the fabric can't answer, so ``remove_from_group`` removes
+    only its membership record. Any other device error leaves the member in the
+    group.
+    """
     if is_demo_mode(hass):
         if not remove_demo_group_member(group_id, node_id, endpoint_id):
             return GroupOperationResult(
@@ -352,11 +357,21 @@ async def remove_from_group(
     if not client:
         return _client_unavailable()
 
+    # Import matter_server lazily, like chip, because HA's Matter integration
+    # installs matter_server.
+    from matter_server.common.errors import NodeNotExists
+
     try:
         response = await client.send_device_command(
             node_id=node_id,
             endpoint_id=endpoint_id,
             command=_remove_group_command(group_id),
+        )
+    except NodeNotExists:
+        await store.async_remove_member(group_id, node_id, endpoint_id)
+        return GroupOperationResult(
+            success=True,
+            message=f"Removed deleted node {node_id} from group {group_id}",
         )
     except Exception as err:
         _LOGGER.exception("remove_from_group: RemoveGroup failed")
