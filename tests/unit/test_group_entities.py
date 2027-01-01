@@ -186,6 +186,10 @@ def test_aggregate_no_members():
     assert aggregate_states([]).available is False
 
 
+def test_aggregate_is_off_when_members_are_off_and_unknown():
+    assert aggregate_states([state("unknown"), state("off")]).is_on is False
+
+
 def test_aggregate_unknown_states():
     agg = aggregate_states([state("unknown")])
     assert agg.available is True
@@ -197,6 +201,229 @@ def test_aggregate_onoff_only_lights_do_not_support_brightness():
     assert agg.supports_brightness is False
 
 
+def color_light(value="on", **attributes):
+    """Return a full-color light state with any supplied attribute overrides."""
+    merged = {
+        "supported_color_modes": ["color_temp", "hs", "xy"],
+        "min_color_temp_kelvin": 2200,
+        "max_color_temp_kelvin": 6000,
+        **attributes,
+    }
+    return state(value, **merged)
+
+
+def test_aggregate_color_modes_are_the_union_of_the_members():
+    agg = aggregate_states(
+        [
+            state("on", supported_color_modes=["brightness"]),
+            state("on", supported_color_modes=["hs"], color_mode="hs"),
+            state(
+                "off",
+                supported_color_modes=["color_temp"],
+                min_color_temp_kelvin=2700,
+                max_color_temp_kelvin=5000,
+            ),
+        ]
+    )
+    assert agg.supported_color_modes == {"color_temp", "hs"}
+    assert agg.color_mode == "hs"
+    assert agg.min_color_temp_kelvin == 2700
+    assert agg.max_color_temp_kelvin == 5000
+
+
+@pytest.mark.parametrize("mode", ["color_temp", "hs", "xy"])
+def test_aggregate_falls_back_to_the_only_supported_color_mode(mode):
+    dimmer = state("on", supported_color_modes=["brightness"], color_mode="brightness")
+    agg = aggregate_states([dimmer, state("off", supported_color_modes=[mode])])
+    assert agg.supported_color_modes == {mode}
+    assert agg.color_mode == mode
+
+
+def test_aggregate_color_is_the_mean_of_the_members_that_are_on():
+    agg = aggregate_states(
+        [
+            color_light(color_mode="hs", hs_color=(350, 100), xy_color=(0.6, 0.3)),
+            color_light(color_mode="hs", hs_color=(20, 50), xy_color=(0.4, 0.5)),
+            color_light("off", hs_color=(180, 100), xy_color=(0.1, 0.1)),
+        ]
+    )
+    assert agg.hs_color == pytest.approx((5, 75))
+    assert agg.xy_color == pytest.approx((0.5, 0.4))
+
+
+def test_aggregate_color_mean_counts_every_member():
+    agg = aggregate_states(
+        [
+            color_light(hs_color=(0, 30), xy_color=(0.1, 0.1)),
+            color_light(hs_color=(0, 30), xy_color=(0.1, 0.1)),
+            color_light(hs_color=(90, 90), xy_color=(0.4, 0.7)),
+        ]
+    )
+    assert agg.hs_color == pytest.approx((26.565, 50), abs=0.001)
+    assert agg.xy_color == pytest.approx((0.2, 0.3))
+
+
+def test_aggregate_wraps_a_negative_mean_hue():
+    agg = aggregate_states(
+        [color_light(hs_color=(300, 100)), color_light(hs_color=(340, 100))]
+    )
+    assert agg.hs_color == pytest.approx((320, 100))
+
+
+def test_aggregate_averages_skip_members_that_do_not_report_the_value():
+    agg = aggregate_states(
+        [
+            color_light(hs_color=(350, 100), xy_color=None),
+            color_light(hs_color=None, xy_color=(0.4, 0.2)),
+            color_light(color_temp_kelvin=3000),
+            state("on", brightness=90),
+            state("on", brightness=0),
+        ]
+    )
+    assert agg.hs_color == (350, 100)
+    assert agg.xy_color == (0.4, 0.2)
+    assert agg.color_temp_kelvin == 3000
+    assert agg.brightness == 45
+
+
+def test_aggregate_color_temp_is_the_mean_of_the_members_that_are_on():
+    agg = aggregate_states(
+        [
+            color_light(color_mode="color_temp", color_temp_kelvin=3000),
+            color_light(color_mode="color_temp", color_temp_kelvin=3001),
+            color_light(color_mode="color_temp", color_temp_kelvin=5002),
+            color_light("off", color_temp_kelvin=6000),
+        ]
+    )
+    assert agg.color_temp_kelvin == 3668
+
+
+def test_aggregate_rounds_mean_brightness():
+    agg = aggregate_states(
+        [
+            state("on", brightness=100),
+            state("on", brightness=101),
+            state("on", brightness=101),
+        ]
+    )
+    assert agg.brightness == 101
+
+
+@pytest.mark.parametrize(
+    ("reported", "expected"),
+    [
+        (["hs", "color_temp", "color_temp"], "color_temp"),
+        (["unknown"], "unknown"),
+        (["hs", "unknown", "unknown"], "unknown"),
+        (["unknown", "hs", "hs"], "hs"),
+        (["brightness", "brightness", "hs"], "hs"),
+        (["onoff", "onoff", "hs"], "hs"),
+        (["hs", "xy"], "hs"),
+        (["xy", "hs"], "xy"),
+        (["unknown", "hs"], "unknown"),
+        (["hs", "unknown"], "hs"),
+    ],
+)
+def test_aggregate_picks_the_most_common_color_mode(reported, expected):
+    states = []
+    for mode in reported:
+        states.append(color_light(color_mode=mode))
+    assert aggregate_states(states).color_mode == expected
+
+
+def test_aggregate_color_mode_ignores_members_that_are_off():
+    off = color_light("off", color_mode="xy")
+    assert aggregate_states([off]).color_mode == "unknown"
+    assert aggregate_states([off, color_light(color_mode="hs")]).color_mode == "hs"
+
+
+def test_aggregate_ignores_the_color_of_unavailable_members():
+    unavailable = color_light(
+        "unavailable",
+        color_mode="xy",
+        color_temp_kelvin=6000,
+        hs_color=(180, 100),
+        xy_color=(0.1, 0.1),
+    )
+    on = color_light(
+        color_mode="hs", color_temp_kelvin=3000, hs_color=(20, 50), xy_color=(0.4, 0.3)
+    )
+    agg = aggregate_states([unavailable, on])
+    assert agg.color_mode == "hs"
+    assert agg.color_temp_kelvin == 3000
+    assert agg.hs_color == (20, 50)
+    assert agg.xy_color == (0.4, 0.3)
+
+
+def test_aggregate_color_temp_range_covers_every_member():
+    agg = aggregate_states(
+        [
+            color_light(min_color_temp_kelvin=2700, max_color_temp_kelvin=6500),
+            color_light(min_color_temp_kelvin=2200, max_color_temp_kelvin=5000),
+        ]
+    )
+    assert agg.min_color_temp_kelvin == 2200
+    assert agg.max_color_temp_kelvin == 6500
+
+
+def test_aggregate_color_mode_falls_back_when_only_a_brightness_member_is_on():
+    agg = aggregate_states(
+        [
+            state("on", supported_color_modes=["brightness"], color_mode="brightness"),
+            color_light("off"),
+        ]
+    )
+    assert agg.color_mode == "color_temp"
+    assert agg.hs_color is None
+    assert agg.xy_color is None
+    assert agg.color_temp_kelvin is None
+
+
+def test_aggregate_color_mode_is_unknown_when_no_member_that_is_on_reports_one():
+    agg = aggregate_states([state("on"), color_light("off")])
+    assert agg.color_mode == "unknown"
+
+
+def test_aggregate_single_member_keeps_its_exact_color():
+    agg = aggregate_states([color_light(color_mode="hs", hs_color=(120.1, 33.3))])
+    assert agg.hs_color == (120.1, 33.3)
+
+
+def test_aggregate_defaults_each_missing_color_temp_limit():
+    agg = aggregate_states([state("on", supported_color_modes=["hs"])])
+    assert agg.min_color_temp_kelvin == 2000
+    assert agg.max_color_temp_kelvin == 6500
+
+    agg = aggregate_states([state("on", min_color_temp_kelvin=2700)])
+    assert agg.min_color_temp_kelvin == 2700
+    assert agg.max_color_temp_kelvin == 6500
+
+
+@pytest.mark.parametrize(
+    ("others", "available"),
+    [
+        ([], False),
+        ([state("on", supported_color_modes=["brightness"])], True),
+    ],
+)
+def test_aggregate_keeps_color_modes_of_unavailable_members(others, available):
+    agg = aggregate_states([color_light("unavailable"), *others])
+    assert agg.available is available
+    assert agg.supported_color_modes == {"color_temp", "hs", "xy"}
+    assert agg.min_color_temp_kelvin == 2200
+    assert agg.max_color_temp_kelvin == 6000
+
+
+@pytest.mark.parametrize("mode", ["brightness", "onoff"])
+def test_aggregate_without_color_members_has_no_color_mode(mode):
+    off = aggregate_states([state("off", supported_color_modes=[mode])])
+    assert off.color_mode is None
+
+    agg = aggregate_states([state("on", supported_color_modes=[mode], color_mode=mode)])
+    assert agg.supported_color_modes == set()
+    assert agg.color_mode is None
+
+
 # -- command fan-out -------------------------------------------------------------
 
 
@@ -204,21 +431,69 @@ def test_plan_turn_on_groups_by_domain_with_light_passthrough():
     calls = plan_service_calls(
         ["light.a", "switch.b", "light.c"],
         True,
-        {"brightness": 128, "transition": 2, "effect": "ignored"},
+        {
+            "brightness": 128,
+            "hs_color": (240, 100),
+            "transition": 2,
+            "effect": "ignored",
+        },
     )
     assert calls == [
         (
             "light",
             "turn_on",
-            {"entity_id": ["light.a", "light.c"], "brightness": 128, "transition": 2},
+            {
+                "entity_id": ["light.a", "light.c"],
+                "brightness": 128,
+                "hs_color": (240, 100),
+                "transition": 2,
+            },
         ),
         ("switch", "turn_on", {"entity_id": ["switch.b"]}),
     ]
 
 
-def test_plan_turn_off_keeps_transition_but_drops_brightness():
-    calls = plan_service_calls(["light.a"], False, {"brightness": 10, "transition": 1})
-    assert calls == [("light", "turn_off", {"entity_id": ["light.a"], "transition": 1})]
+@pytest.mark.parametrize(
+    "color",
+    [
+        {"color_temp_kelvin": 3000},
+        {"hs_color": (240, 100)},
+        {"xy_color": (0.3, 0.3)},
+    ],
+)
+def test_plan_turn_on_passes_color_to_lights_only(color):
+    calls = plan_service_calls(["light.a", "switch.b"], True, color)
+    assert calls == [
+        ("light", "turn_on", {"entity_id": ["light.a"], **color}),
+        ("switch", "turn_on", {"entity_id": ["switch.b"]}),
+    ]
+
+
+@pytest.mark.parametrize("transition", [0, 2])
+def test_plan_turn_off_keeps_only_transition(transition):
+    calls = plan_service_calls(
+        ["light.a"],
+        False,
+        {
+            "brightness": 10,
+            "color_temp_kelvin": 3000,
+            "hs_color": (240, 100),
+            "transition": transition,
+            "xy_color": (0.3, 0.3),
+        },
+    )
+    data = {"entity_id": ["light.a"], "transition": transition}
+    assert calls == [("light", "turn_off", data)]
+
+
+def test_plan_turn_off_without_a_transition():
+    calls = plan_service_calls(["light.a"], False)
+    assert calls == [("light", "turn_off", {"entity_id": ["light.a"]})]
+
+
+def test_plan_turn_on_passes_a_transition_of_zero():
+    calls = plan_service_calls(["light.a"], True, {"transition": 0})
+    assert calls == [("light", "turn_on", {"entity_id": ["light.a"], "transition": 0})]
 
 
 def test_plan_no_members():

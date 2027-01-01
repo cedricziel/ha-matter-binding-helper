@@ -40,15 +40,56 @@ class MatterGroupLight(MatterGroupEntity, LightEntity):
 
     @property
     def color_mode(self) -> ColorMode:
-        """Brightness if the group dims, plain on/off otherwise."""
+        """Return the mode from ``_pick_color_mode``, which can be ``UNKNOWN``.
+
+        If no member supports color, return ``BRIGHTNESS`` or ``ONOFF``.
+        """
+        if self._aggregate.color_mode is not None:
+            return ColorMode(self._aggregate.color_mode)
         return ColorMode.BRIGHTNESS if self._supports_brightness else ColorMode.ONOFF
 
     @property
     def supported_color_modes(self) -> set[ColorMode]:
-        """A single mode, matching color_mode."""
-        return {self.color_mode}
+        """Return each of ``HS``, ``XY``, and ``COLOR_TEMP`` that any member supports.
+
+        If none do, return only ``BRIGHTNESS`` or only ``ONOFF``.
+        """
+        if not self._aggregate.supported_color_modes:
+            return {self.color_mode}
+        color_modes = set()
+        for mode in self._aggregate.supported_color_modes:
+            color_modes.add(ColorMode(mode))
+        return color_modes
 
     @property
     def brightness(self) -> int | None:
         """Mean brightness of the members that are on."""
         return self._aggregate.brightness if self._supports_brightness else None
+
+    @property
+    def hs_color(self) -> tuple[float, float] | None:
+        """Average HS color of the members that are on and report one, or None.
+
+        Hues are averaged as angles.
+        """
+        return self._aggregate.hs_color
+
+    @property
+    def xy_color(self) -> tuple[float, float] | None:
+        """Average XY color of the members that are on and report one, or None."""
+        return self._aggregate.xy_color
+
+    @property
+    def color_temp_kelvin(self) -> int | None:
+        """Average color temperature that members report while on, or None."""
+        return self._aggregate.color_temp_kelvin
+
+    @property
+    def min_color_temp_kelvin(self) -> int:
+        """Lowest color temperature limit of any member, or HA's default."""
+        return self._aggregate.min_color_temp_kelvin
+
+    @property
+    def max_color_temp_kelvin(self) -> int:
+        """Highest color temperature limit of any member, or HA's default."""
+        return self._aggregate.max_color_temp_kelvin
