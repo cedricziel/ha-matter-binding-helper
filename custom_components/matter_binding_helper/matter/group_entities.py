@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import asyncio
 import re
+import statistics
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from math import atan2, cos, degrees, radians, sin
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -37,7 +39,20 @@ MEMBER_DOMAINS: dict[str, tuple[str, ...]] = {
 }
 
 # Light service data passed through to light members; switches take none.
-LIGHT_PASSTHROUGH_ATTRS = ("brightness", "transition")
+LIGHT_PASSTHROUGH_ATTRS = (
+    "brightness",
+    "color_temp_kelvin",
+    "hs_color",
+    "transition",
+    "xy_color",
+)
+
+# Home Assistant color modes that Matter lights can use to report color.
+COLOR_MODES = frozenset({"color_temp", "hs", "xy"})
+
+# Defaults for limits that no member reports, the same as in HA's light group.
+DEFAULT_MIN_COLOR_TEMP_KELVIN = 2000
+DEFAULT_MAX_COLOR_TEMP_KELVIN = 6500
 
 STATE_ON = "on"
 STATE_OFF = "off"
@@ -139,39 +154,117 @@ class AggregatedState:
     is_on: bool | None
     brightness: int | None
     supports_brightness: bool
+    # The modes in COLOR_MODES that any member supports.
+    supported_color_modes: set[str] = field(default_factory=set)
+    # None if no member supports color. Otherwise the result of _pick_color_mode, which
+    # can be "unknown".
+    color_mode: str | None = None
+    # Mean hue and saturation of the members that are on, or None if none report them.
+    hs_color: tuple[float, float] | None = None
+    # Mean x and y of the members that are on, or None if none report them.
+    xy_color: tuple[float, float] | None = None
+    # Mean color temperature of the members that are on, or None if none report it.
+    color_temp_kelvin: int | None = None
+    # The lowest limit that any member reports, or the default if none do.
+    min_color_temp_kelvin: int = DEFAULT_MIN_COLOR_TEMP_KELVIN
+    # The highest limit that any member reports, or the default if none do.
+    max_color_temp_kelvin: int = DEFAULT_MAX_COLOR_TEMP_KELVIN
+
+
+def _attribute_values(states: Iterable[Any], name: str) -> list[Any]:
+    """Return all values of attribute ``name`` except None."""
+    values = []
+    for state in states:
+        value = state.attributes.get(name)
+        if value is not None:
+            values.append(value)
+    return values
+
+
+def _mean_hs(colors: list[Any]) -> tuple[float, float] | None:
+    """Average saturation directly and hue as an angle.
+
+    >>> hue, saturation = _mean_hs([(350, 100), (20, 50)])
+    >>> round(hue), saturation
+    (5, 75.0)
+    """
+    if not colors:
+        return None
+    if len(colors) == 1:
+        return tuple(colors[0])
+    x = 0.0
+    y = 0.0
+    for hue, _ in colors:
+        angle = radians(hue)
+        x += cos(angle)
+        y += sin(angle)
+    saturation = statistics.fmean(saturation for _, saturation in colors)
+    mean_hue = degrees(atan2(y, x))
+    return mean_hue % 360, saturation
+
+
+def _mean_xy(colors: list[Any]) -> tuple[float, float] | None:
+    """Average x and y separately."""
+    if not colors:
+        return None
+    mean_x = statistics.fmean(x for x, _ in colors)
+    mean_y = statistics.fmean(y for _, y in colors)
+    return mean_x, mean_y
+
+
+def _rounded_mean(values: list[Any]) -> int | None:
+    """Return the rounded mean, or None if there are no values."""
+    if not values:
+        return None
+    return round(statistics.fmean(values))
+
+
+def _pick_color_mode(on_states: list[Any], supported: set[str]) -> str | None:
+    """Pick the group's color mode from the modes that its members report.
+
+    - None if the group supports no color mode.
+    - "unknown" if no member that is on reports a mode.
+    - Otherwise the most common one, counting only "unknown" and supported modes.
+      On a tie, the one that comes first in ``on_states``.
+    - The alphabetically first supported mode if every reported mode is "brightness"
+      or "onoff". HA raises if a color group reports one of those.
+    """
+    if not supported:
+        return None
+    reported = _attribute_values(on_states, "color_mode")
+    if not reported:
+        return STATE_UNKNOWN
+    eligible = [m for m in reported if m in supported or m == STATE_UNKNOWN]
+    if not eligible:
+        return min(supported)
+    return statistics.mode(eligible)
 
 
 def aggregate_states(states: Iterable[Any]) -> AggregatedState:
     """Aggregate member ``State`` objects like HA's light group.
 
     - available if at least one member is available;
-    - on if any member is on, off if all available members are off, unknown
-      otherwise;
-    - brightness is the mean over members that are on and report one.
+    - on if any member is on, off if no member is on but at least one is off, and
+      unknown otherwise;
+    - brightness and each color value are the average of what members report while on;
+    - color modes are every mode in ``COLOR_MODES`` that any member supports, even while
+      that member is unavailable.
     """
-    available_states = [
-        s for s in states if s is not None and s.state != STATE_UNAVAILABLE
-    ]
-    if not available_states:
-        return AggregatedState(
-            available=False, is_on=None, brightness=None, supports_brightness=False
-        )
+    present = [s for s in states if s is not None]
+    available_states = [s for s in present if s.state != STATE_UNAVAILABLE]
+    on_states = [s for s in available_states if s.state == STATE_ON]
 
-    known = [s for s in available_states if s.state in (STATE_ON, STATE_OFF)]
+    supported_color_modes: set[str] = set()
+    for modes in _attribute_values(present, "supported_color_modes"):
+        supported_color_modes |= COLOR_MODES.intersection(modes)
+
     is_on: bool | None
-    if any(s.state == STATE_ON for s in known):
+    if on_states:
         is_on = True
-    elif known:
+    elif any(s.state == STATE_OFF for s in available_states):
         is_on = False
     else:
         is_on = None
-
-    brightnesses = [
-        int(s.attributes["brightness"])
-        for s in available_states
-        if s.state == STATE_ON and s.attributes.get("brightness") is not None
-    ]
-    brightness = round(sum(brightnesses) / len(brightnesses)) if brightnesses else None
 
     supports_brightness = any(
         any(
@@ -182,23 +275,39 @@ def aggregate_states(states: Iterable[Any]) -> AggregatedState:
     )
 
     return AggregatedState(
-        available=True,
+        available=bool(available_states),
         is_on=is_on,
-        brightness=brightness,
+        brightness=_rounded_mean(_attribute_values(on_states, "brightness")),
         supports_brightness=supports_brightness,
+        supported_color_modes=supported_color_modes,
+        color_mode=_pick_color_mode(on_states, supported_color_modes),
+        hs_color=_mean_hs(_attribute_values(on_states, "hs_color")),
+        xy_color=_mean_xy(_attribute_values(on_states, "xy_color")),
+        color_temp_kelvin=_rounded_mean(
+            _attribute_values(on_states, "color_temp_kelvin")
+        ),
+        min_color_temp_kelvin=min(
+            _attribute_values(present, "min_color_temp_kelvin"),
+            default=DEFAULT_MIN_COLOR_TEMP_KELVIN,
+        ),
+        max_color_temp_kelvin=max(
+            _attribute_values(present, "max_color_temp_kelvin"),
+            default=DEFAULT_MAX_COLOR_TEMP_KELVIN,
+        ),
     )
 
 
 def plan_service_calls(
     entity_ids: Iterable[str], turn_on: bool, light_data: dict[str, Any] | None = None
 ) -> list[tuple[str, str, dict[str, Any]]]:
-    """Plan the ``(domain, service, data)`` calls that fan a command out.
+    """Return the ``(domain, service, data)`` calls that send a command to members.
 
-    Members are grouped per domain so each domain gets a single call targeting
-    all its entities. Light members get brightness/transition passed through
-    (brightness only on turn_on); switch members get a plain on/off.
+    Each domain gets one call for all of its entities. On ``turn_on``, lights also get
+    the ``LIGHT_PASSTHROUGH_ATTRS`` that are in ``light_data``. On ``turn_off``, they
+    only get its ``transition``. Switches only get the on/off command.
     """
     service = "turn_on" if turn_on else "turn_off"
+    light_attrs = LIGHT_PASSTHROUGH_ATTRS if turn_on else ("transition",)
     by_domain: dict[str, list[str]] = {}
     for entity_id in entity_ids:
         by_domain.setdefault(entity_id.split(".", 1)[0], []).append(entity_id)
@@ -207,12 +316,9 @@ def plan_service_calls(
     for domain, ids in by_domain.items():
         data: dict[str, Any] = {"entity_id": ids}
         if domain == LIGHT_DOMAIN and light_data:
-            for attr in LIGHT_PASSTHROUGH_ATTRS:
-                if attr not in light_data:
-                    continue
-                if attr == "brightness" and not turn_on:
-                    continue
-                data[attr] = light_data[attr]
+            for attr in light_attrs:
+                if attr in light_data:
+                    data[attr] = light_data[attr]
         calls.append((domain, service, data))
     return calls
 
