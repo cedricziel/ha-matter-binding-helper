@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.36.2](https://github.com/cedricziel/ha-matter-binding-helper/compare/v0.36.1...v0.36.2) (2027-01-02)
+
+
+### Miscellaneous
+
+* **deps-dev:** bump @rollup/plugin-node-resolve in /frontend ([#581](https://github.com/cedricziel/ha-matter-binding-helper/issues/581)) ([180cbdb](https://github.com/cedricziel/ha-matter-binding-helper/commit/180cbdb30de8f7e9da6618fb4febd1e4d19836fe))
+* **deps-dev:** bump @rollup/plugin-terser in /frontend ([#574](https://github.com/cedricziel/ha-matter-binding-helper/issues/574)) ([06b1ded](https://github.com/cedricziel/ha-matter-binding-helper/commit/06b1dedbcfd7c537459413e75efd8f79a0c40dc8))
+* **deps-dev:** bump @typescript-eslint/eslint-plugin in /frontend ([#595](https://github.com/cedricziel/ha-matter-binding-helper/issues/595)) ([89a3944](https://github.com/cedricziel/ha-matter-binding-helper/commit/89a394410c2f2017a299cd0637b27f0a3b1b37e0))
+* **deps-dev:** bump @typescript-eslint/parser in /frontend ([#597](https://github.com/cedricziel/ha-matter-binding-helper/issues/597)) ([f514150](https://github.com/cedricziel/ha-matter-binding-helper/commit/f5141503dc265f6315d51f52b92333cef3441e4a))
+* **deps-dev:** bump eslint from 10.16.0 to 10.17.0 in /frontend ([#585](https://github.com/cedricziel/ha-matter-binding-helper/issues/585)) ([ce58dd6](https://github.com/cedricziel/ha-matter-binding-helper/commit/ce58dd6ff8bfa2965c2d35bf64495667e11799ac))
+* **deps-dev:** bump prettier from 3.10.1 to 3.10.3 in /frontend ([#576](https://github.com/cedricziel/ha-matter-binding-helper/issues/576)) ([f87a143](https://github.com/cedricziel/ha-matter-binding-helper/commit/f87a14377a4172b4fa3f20c1249303c47d35feae))
+* **deps-dev:** bump rollup from 4.69.3 to 4.71.0 in /frontend ([#588](https://github.com/cedricziel/ha-matter-binding-helper/issues/588)) ([2bd5706](https://github.com/cedricziel/ha-matter-binding-helper/commit/2bd5706913ec925d6b13eacf96d10207a3e84c3c))
+* **deps-dev:** bump rollup from 4.71.0 to 5.1.0 in /frontend ([#599](https://github.com/cedricziel/ha-matter-binding-helper/issues/599)) ([3f0ba40](https://github.com/cedricziel/ha-matter-binding-helper/commit/3f0ba407b736df4de2519f536aef5d7b89e5934b))
+* **deps-dev:** bump rollup from 5.1.0 to 5.2.1 in /frontend ([#606](https://github.com/cedricziel/ha-matter-binding-helper/issues/606)) ([e55b702](https://github.com/cedricziel/ha-matter-binding-helper/commit/e55b702c1bf14a6876d07722ce30520a3952091a))
+* **deps:** bump async-signal in /devices/rust-device ([#571](https://github.com/cedricziel/ha-matter-binding-helper/issues/571)) ([1e7e545](https://github.com/cedricziel/ha-matter-binding-helper/commit/1e7e545f264b97d46d46690f7081be309b6cab38))
+* **deps:** bump dtolnay/rust-toolchain ([#580](https://github.com/cedricziel/ha-matter-binding-helper/issues/580)) ([29a708d](https://github.com/cedricziel/ha-matter-binding-helper/commit/29a708d4d87e81b87ccd3463575b717db32e33b6))
+* **deps:** bump embassy-time in /devices/rust-device ([#592](https://github.com/cedricziel/ha-matter-binding-helper/issues/592)) ([931c873](https://github.com/cedricziel/ha-matter-binding-helper/commit/931c873c5582413d93dbb92610e26208a8ca8e33))
+* **deps:** bump env_logger in /devices/rust-device ([#582](https://github.com/cedricziel/ha-matter-binding-helper/issues/582)) ([dc32df9](https://github.com/cedricziel/ha-matter-binding-helper/commit/dc32df9dc57205dafc5137b7724317007b0370f5))
+* **deps:** bump futures-lite in /devices/rust-device ([#569](https://github.com/cedricziel/ha-matter-binding-helper/issues/569)) ([6c8a170](https://github.com/cedricziel/ha-matter-binding-helper/commit/6c8a170fa8e53d3f3960d18f670d0816608e1cfe))
+* **deps:** bump googleapis/release-please-action from 5.0.0 to 5.0.2 ([#579](https://github.com/cedricziel/ha-matter-binding-helper/issues/579)) ([e622e5f](https://github.com/cedricziel/ha-matter-binding-helper/commit/e622e5f657d25c4c7168b81185b7620537bbadaa))
+* **deps:** bump googleapis/release-please-action from 5.0.2 to 5.0.4 ([#593](https://github.com/cedricziel/ha-matter-binding-helper/issues/593)) ([9c2426f](https://github.com/cedricziel/ha-matter-binding-helper/commit/9c2426ffb102a26b771ce818089a93f6b069ac6a))
+* **deps:** bump home-assistant/actions/hassfest ([#604](https://github.com/cedricziel/ha-matter-binding-helper/issues/604)) ([3e2f97c](https://github.com/cedricziel/ha-matter-binding-helper/commit/3e2f97c025d4c6be82f2fd4dedb5b57606a9150b))
+* **deps:** bump home-assistant/home-assistant ([#589](https://github.com/cedricziel/ha-matter-binding-helper/issues/589)) ([3f7b65d](https://github.com/cedricziel/ha-matter-binding-helper/commit/3f7b65ddb592e5b3d522e156687307a0f88bf2a8))
+* **deps:** bump home-assistant/home-assistant ([#600](https://github.com/cedricziel/ha-matter-binding-helper/issues/600)) ([019c1c5](https://github.com/cedricziel/ha-matter-binding-helper/commit/019c1c50e2a7b71aa6604b78e85860d22f777c54))
+* **deps:** bump home-assistant/home-assistant ([#607](https://github.com/cedricziel/ha-matter-binding-helper/issues/607)) ([244c439](https://github.com/cedricziel/ha-matter-binding-helper/commit/244c4398ed158eefba2c62f1746f8aea7feec867))
+* **deps:** bump matter-js/matterjs-server from 1.6.1 to 1.6.2 ([#602](https://github.com/cedricziel/ha-matter-binding-helper/issues/602)) ([8635400](https://github.com/cedricziel/ha-matter-binding-helper/commit/863540033d8c9c388112cfce217e5e3dc94988e7))
+* **deps:** bump node from 24.23.0-alpine to 26.14.0-alpine ([#577](https://github.com/cedricziel/ha-matter-binding-helper/issues/577)) ([46fef52](https://github.com/cedricziel/ha-matter-binding-helper/commit/46fef52794e0c396c26eda06d27fd00aeae5c934))
+* **deps:** bump node from 26.14.0-alpine to 26.15.1-alpine ([#601](https://github.com/cedricziel/ha-matter-binding-helper/issues/601)) ([35365ed](https://github.com/cedricziel/ha-matter-binding-helper/commit/35365ed6d9e562c05fb6c4f2060c8c2dd087315f))
+* **deps:** bump rand from 0.10.4 to 0.10.5 in /devices/rust-device ([#586](https://github.com/cedricziel/ha-matter-binding-helper/issues/586)) ([a1804c2](https://github.com/cedricziel/ha-matter-binding-helper/commit/a1804c2e1fc572c567a4d28021203ec14c394447))
+* **deps:** bump rs-matter in /devices/rust-device ([#584](https://github.com/cedricziel/ha-matter-binding-helper/issues/584)) ([46a436b](https://github.com/cedricziel/ha-matter-binding-helper/commit/46a436bb439467e48afeec4783ffdbb9ddf75ab2))
+* **deps:** bump rs-matter in /devices/rust-device ([#594](https://github.com/cedricziel/ha-matter-binding-helper/issues/594)) ([cb896c6](https://github.com/cedricziel/ha-matter-binding-helper/commit/cb896c6d149b1fe047623f669636a65eda41f554))
+* **deps:** update homeassistant requirement ([#587](https://github.com/cedricziel/ha-matter-binding-helper/issues/587)) ([12ece75](https://github.com/cedricziel/ha-matter-binding-helper/commit/12ece75944d7c1b1aa896653e0b0d68e5080635e))
+* **deps:** update homeassistant requirement ([#598](https://github.com/cedricziel/ha-matter-binding-helper/issues/598)) ([47126c6](https://github.com/cedricziel/ha-matter-binding-helper/commit/47126c67447473fe8f888712b526e7d27d4da457))
+* **deps:** update ruff requirement ([#583](https://github.com/cedricziel/ha-matter-binding-helper/issues/583)) ([026e1eb](https://github.com/cedricziel/ha-matter-binding-helper/commit/026e1eb4927e617eac6ee296061054ebb3646d4e))
+* **deps:** update ruff requirement ([#596](https://github.com/cedricziel/ha-matter-binding-helper/issues/596)) ([8091788](https://github.com/cedricziel/ha-matter-binding-helper/commit/8091788b31a2cf92966735d25b4f283e3550e666))
+* **deps:** update testcontainers requirement from &gt;=4.15.0 to &gt;=4.16.0 ([#605](https://github.com/cedricziel/ha-matter-binding-helper/issues/605)) ([8605a5e](https://github.com/cedricziel/ha-matter-binding-helper/commit/8605a5eb613239caefdc5024b28547a060963110))
+* **deps:** update voluptuous requirement from &gt;=0.15.2 to &gt;=0.16.0 ([#572](https://github.com/cedricziel/ha-matter-binding-helper/issues/572)) ([36e8e56](https://github.com/cedricziel/ha-matter-binding-helper/commit/36e8e568b7e893cd1cc32d0adc4eb6343f9b46e0))
+
 ## [0.36.1](https://github.com/cedricziel/ha-matter-binding-helper/compare/v0.36.0...v0.36.1) (2026-12-05)
 
 
